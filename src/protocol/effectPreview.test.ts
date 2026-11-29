@@ -41,6 +41,10 @@ describe('effect preview', () => {
     expect(same(slow, fast)).toBe(true); // 0.5x for 2 s == 2x for 0.5 s
   });
 
+  it('Rainbow lights every key with the same colour at once (issue #48)', () => {
+    for (const t of [0, 1, 2.5]) expect(new Set([...frame(2, t).values()].map((c) => c.join())).size).toBe(1);
+  });
+
   it('reactive effects light up from a press and settle after it', () => {
     const space = 35;
     for (const i of REACTIVE_MODES) {

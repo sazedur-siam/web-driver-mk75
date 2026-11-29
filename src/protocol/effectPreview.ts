@@ -135,8 +135,8 @@ export function previewFrame(input: PreviewInput): Map<number, RGB> {
         c = scale(rainbow ? hsv(Math.floor(T / cycle) * 67) : color, level);
         break;
       }
-      case 2: // Rainbow: a spectrum flowing across the board
-        c = hsv(g.u * 360 - T * 90);
+      case 2: // Rainbow: the whole board shows one colour and cycles through the spectrum (issue #48)
+        c = hsv(T * 90);
         break;
       case 3: {
         // Flash away: a press sends light streaking away left and right along its row.
