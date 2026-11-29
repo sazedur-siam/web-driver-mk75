@@ -105,6 +105,8 @@ export class Mk75Wireless implements Mk75Device {
   /** Last read/written layer bytes (layout B) and their wired view, by layer. */
   private layers = new Map<number, { raw: Uint8Array; view: Uint8Array }>();
   private paletteRaw: Uint8Array | null = null;
+  /** paletteRaw holds bytes we wrote (every packet acked) rather than bytes the keyboard sent. */
+  private paletteWritten = false;
   private chain: Promise<unknown> = Promise.resolve();
   /** Skips live frames the keyboard already shows (see liveGate.ts). */
   readonly liveGate = new LiveGate();
@@ -203,7 +205,7 @@ export class Mk75Wireless implements Mk75Device {
     }
     raw[0x7e] = 0x5a;
     raw[0x7f] = 0xa5;
-    await sleep(60);
+    await sleep(this.paletteWritten ? 100 : 60); // vendor G5KB ApplySetting: 100 ms after a palette write
     await this.write(this.ops.setLed, 0, raw);
     this.ledView = new Uint8Array(p);
   }
@@ -340,11 +342,21 @@ export class Mk75Wireless implements Mk75Device {
   private async readPaletteRaw(): Promise<Uint8Array> {
     const raw = await this.link.read(this.ops.getPalette, 0, PALETTE_LEN, PALETTE_READ_MIN);
     this.paletteRaw = raw;
+    this.paletteWritten = false;
     return raw;
   }
 
   async readRgbTable(): Promise<Uint8Array> {
-    const raw = await this.readPaletteRaw();
+    let raw: Uint8Array;
+    try {
+      raw = await this.readPaletteRaw();
+    } catch (e) {
+      // Right after a palette write the keyboard may not answer palette reads for a while (2.4 GHz, a 0x49 read with
+      // 0 packets after a colour change). Every packet of that write was acked, so the read-back uses those bytes.
+      // Without a write of ours there is nothing to stand in for the keyboard's data, so the error stands.
+      if (!this.paletteWritten || !this.paletteRaw) throw e;
+      raw = this.paletteRaw;
+    }
     const t = new Uint8Array(1024);
     t.set(raw.subarray(0, PALETTE_DATA));
     return t;
@@ -363,6 +375,7 @@ export class Mk75Wireless implements Mk75Device {
     await sleep(120);
     await this.write(this.ops.setPalette, 0, buf);
     this.paletteRaw = buf;
+    this.paletteWritten = true;
   }
 
   async writeLedMatrix(buf: Uint8Array): Promise<void> {

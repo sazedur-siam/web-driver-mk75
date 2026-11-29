@@ -348,6 +348,32 @@ describe('Mk75Wireless adapter against the simulator', () => {
     expect([io.palette[0x1fa], io.palette[0x1fb]]).toEqual([0x5a, 0xa5]);
   });
 
+  // A colour change over 2.4 GHz: the palette and LED writes were acked, then the 0x49 read-back got 0 packets.
+  it('palette read-back after a write falls back to the written bytes', async () => {
+    const { io, dev } = make();
+    const t = await dev.readRgbTable();
+    const pal = parseRgbTable(t);
+    pal[0][0] = [10, 20, 30];
+    const next = patchRgbTable(t, pal);
+    await dev.writeRgbTable(next);
+    io.dropReply = (cmd) => cmd === 0x49;
+    const back = await dev.readRgbTable();
+    expect(parseRgbTable(back)[0][0]).toEqual([10, 20, 30]);
+    expect([...back.subarray(0, 0x1a4)]).toEqual([...next.subarray(0, 0x1a4)]);
+  });
+
+  it('a palette read with no write of ours still fails when the keyboard is silent', async () => {
+    const { io, dev } = make();
+    io.dropReply = (cmd) => cmd === 0x49;
+    await expect(dev.readRgbTable()).rejects.toThrow(/read 0x49 failed/);
+    // a successful read replaces the written bytes as the reference
+    io.dropReply = undefined;
+    await dev.writeRgbTable(await dev.readRgbTable());
+    await dev.readRgbTable();
+    io.dropReply = (cmd) => cmd === 0x49;
+    await expect(dev.readRgbTable()).rejects.toThrow(/read 0x49 failed/);
+  });
+
   it('model check reads the id copy in the palette', async () => {
     const { dev } = make();
     expect([...(await dev.checkModel())!]).toEqual([3, 0, 0, 0, 0, 0xc6]);
