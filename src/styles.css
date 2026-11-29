@@ -486,3 +486,32 @@ footer p { margin: 2px 0; }
 .theme-pick-grid button.on { box-shadow: 0 0 0 2px var(--accent); }
 .theme-pick-grid .theme-dot { width: 28px; height: 28px; }
 @media (max-width: 420px) { .theme-pick-grid { grid-template-columns: 1fr; } }
+
+/* Game mode page */
+:root { --gm-off: #d9534f; --gm-swap: #d9a441; }
+.split { display: inline-flex; }
+.split > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split > button:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0; padding-inline: 8px; display: inline-flex; align-items: center; }
+.gm-setups { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.gm-setup { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; }
+.gm-setup.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.gm-edit { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.gm-edit:disabled .card { opacity: 0.6; }
+.gm-name { min-width: 220px; flex: 0 1 280px; }
+.gm-key { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.gm-key h3 { margin: 0; font-size: 15px; }
+.gm-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.gm-rules li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; }
+.gm-rules .link { border: none; background: none; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; }
+.gm-tag.off { color: var(--gm-off); }
+.gm-tag.swap { color: var(--gm-swap); }
+.chip.on { border-color: var(--gm-off); color: var(--gm-off); }
+.gm-kinds { grid-template-columns: repeat(3, 1fr); }
+.gm-zones { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.gm-zone { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; }
+.gm-zone.on { border-color: var(--accent); }
+.gm-zone-pick { display: flex; align-items: center; gap: 8px; flex: 1; cursor: pointer; }
+.gm-zone-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.gm-zone input[type='color'] { width: 34px; height: 26px; padding: 0; border: none; background: none; cursor: pointer; }
+.gm-dot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.gm-new { max-width: 100%; min-width: 0; }

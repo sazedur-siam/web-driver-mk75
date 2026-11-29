@@ -5,7 +5,7 @@
 import type { Mk75Device, SideLights } from '../protocol/device';
 import { PAGE_LEN, PROFILE_LEN } from '../protocol/mk75';
 import { writeSideLightsIfChanged } from './applyProfile';
-import { parseOptions, type GameModeOptions } from '../protocol/gameMode';
+import { parseSettings, type GameModeSettings } from '../protocol/gameMode';
 import { effectStore, isEffectList } from './effectStore';
 import { gameModeStore } from './gameModeStore';
 import { isMacroState, macroStore } from './macroStore';
@@ -31,8 +31,11 @@ export interface BackupFile {
   profiles?: Profile[];
   /** Custom live effects (browser only). */
   effects?: ReturnType<typeof effectStore.get>;
-  /** Game mode options (browser only; not whether it's on: the restored key map decides that). */
-  gameMode?: GameModeOptions;
+  /**
+   * Game mode setups (browser only; not whether it's on: the restored key map decides that). Backups made before
+   * setups hold the fixed options instead; parseBackup turns those into one setup.
+   */
+  gameMode?: GameModeSettings;
 }
 
 export function buildBackup(snap: DeviceSnapshot, sideLights?: SideLights): BackupFile {
@@ -47,7 +50,7 @@ export function buildBackup(snap: DeviceSnapshot, sideLights?: SideLights): Back
     macros: macroStore.get(),
     profiles: profileStore.get().profiles,
     effects: effectStore.get(),
-    gameMode: { ...gameModeStore.get().options },
+    gameMode: gameModeStore.settings(),
   };
 }
 
@@ -70,7 +73,7 @@ export function parseBackup(text: string): BackupFile {
     b.sideLights = s;
   }
   if (b.gameMode !== undefined) {
-    const g = parseOptions(b.gameMode);
+    const g = parseSettings(b.gameMode);
     if (!g) throw new Error('Backup game mode settings are damaged');
     b.gameMode = g;
   }
@@ -86,8 +89,8 @@ export async function restoreBackup(dev: Mk75Device, snap: DeviceSnapshot, b: Ba
   if (b.macros) macroStore.replaceAll(b.macros);
   if (b.effects?.length) effectStore.replaceAll(b.effects);
   if (b.profiles?.length) profileStore.replaceAll(b.profiles);
-  // The restored key map replaces whatever an active game mode changed: keep (or take) the options, drop the record.
-  gameModeStore.restoreOptions(b.gameMode);
+  // The restored key map replaces whatever an active game mode changed: keep (or take) the setups, drop the record.
+  gameModeStore.restoreSettings(b.gameMode);
   await dev.writeRgbTable(fromHexStr(b.rgbTable));
   // Macro pages first (ids are re-planned deterministically in key order), then the matrix.
   const { matrix, plan } = withMacroCodes(fromHexStr(b.keyMatrix), dev.caps.macros, snap.matrix);

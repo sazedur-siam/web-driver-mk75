@@ -22,6 +22,7 @@ function part<M extends Record<K, ComponentType<any>>, K extends keyof M>(load: 
 }
 
 export const ProfilesTab = part(() => import('./ProfilesTab'), 'ProfilesTab');
+export const GameModeTab = part(() => import('./GameModeTab'), 'GameModeTab');
 export const LightingTab = part(() => import('./LightingTab'), 'LightingTab');
 export const PerKeyTab = part(() => import('./PerKeyTab'), 'PerKeyTab');
 export const SideLightsTab = part(() => import('./SideLightsTab'), 'SideLightsTab');

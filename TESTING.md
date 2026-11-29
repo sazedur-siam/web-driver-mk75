@@ -124,8 +124,11 @@ Use a text editor and a keyboard/mouse tester website.
 - [ ] **G2** (P0) Unplug and replug, then reconnect. Win and Caps Lock are still off, and the header shows **Game mode on**.
 - [ ] **G3** (P0) Game mode off. Win and Caps Lock work again; the Key mapping tab shows no other changes.
 - [ ] **G4** (P1) 2.4G with **Never sleep**: the keyboard stays awake 5 minutes idle; after game mode off it sleeps on its old timer.
-- [ ] **G5** (P1) **WASD lighting** on and off, once starting from a normal effect and once from Self-define. The effect (and the Self-define colours) come back.
+- [ ] **G5** (P1) **Key colours** (Shooter template) on and off, once starting from a normal effect and once from Self-define. The effect (and the Self-define colours) come back.
 - [ ] **G6** (P2) Press Fn + Win while game mode is on. Note anything odd between the firmware lock and the disabled key: ______
+- [ ] **G7** (P0) Cable and 2.4G: a setup that swaps Caps Lock → Left Ctrl and F1 → Mute. Both work in game; after game mode off both are back.
+- [ ] **G8** (P1) **Built-in effect** (Respire, brightness 2) and **Off (lights out)**: the effect applies on; the old effect returns off.
+- [ ] **G9** (P1) **Key colours** with your own groups: the keys light as drawn on the page.
 
 ## 10. Themes and browser
 
