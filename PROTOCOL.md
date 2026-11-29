@@ -189,9 +189,11 @@ answers reads, but loses reply packets (issues #32, #35). Each request delivers 
 different half every time: 3–7 of 10 for `44`, 16–19 of 35 for `49`, 18–19 of 36 for `41`. Delivered packets arrive
 at most 30 ms apart and a whole reply within about 160 ms. The `07` online query got no reply over Bluetooth.
 There is no request for a single packet, so `WirelessLink.read` keeps packets across attempts (keyed by index; the
-block doesn't change between them) and continues while attempts bring new ones: at most 20, stopping after 3 in a
-row add nothing. It waits 1 s for the first packet and 250 ms for each later one. The vendor makes 3 independent
-attempts and waits 1 s per packet. In issue #35 the palette needed 8 requests, the keymap 6 and the LED block 4.
+block doesn't change between them) and continues while attempts bring new ones: at most 20. It stops after 3
+attempts in a row with no packet at all, or after 8 in a row that add nothing once part of the reply has arrived
+(issue #50: the last palette packet came on attempt 9, after three attempts that added nothing). It waits 1 s for the
+first packet and 250 ms for each later one. The vendor makes 3 independent attempts and waits 1 s per packet. In
+issue #35 the palette needed 8 requests, the keymap 6 and the LED block 4.
 
 ## Not yet decoded / not ported
 
