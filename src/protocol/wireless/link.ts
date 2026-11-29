@@ -25,8 +25,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * (issue #35: up to 8 attempts for the 35-packet palette), so a read needs many attempts to fill every gap.
  */
 const READ_ATTEMPTS = 20;
-/** A read gives up after this many attempts in a row that brought no new packet (the vendor's 3 attempts). */
+/** A read with no packets yet gives up after this many attempts in a row that brought none (the vendor's 3). */
 const READ_STALE_ATTEMPTS = 3;
+/**
+ * Once part of the reply has arrived, the keyboard is clearly answering, so a missing packet gets more tries:
+ * in issue #50 (Bluetooth, Linux) the last palette packet arrived on attempt 9, after three attempts with nothing new.
+ */
+const READ_STALE_PARTIAL = 8;
 
 export class LinkError extends Error {}
 
@@ -150,13 +155,18 @@ export class WirelessLink {
    *
    * Bluetooth drops some input reports, and a packet that is lost on one attempt may be lost on the next two as well
    * (issue #32). The block does not change between attempts, so packets are kept across attempts and each resend
-   * only has to fill the gaps. Attempts continue while they bring new packets, up to READ_ATTEMPTS.
+   * only has to fill the gaps. Attempts continue while they bring new packets, up to READ_ATTEMPTS; a partly
+   * received reply tolerates READ_STALE_PARTIAL attempts in a row with nothing new, a silent one READ_STALE_ATTEMPTS.
    */
   read(cmd: number, sub: number, len: number, min = len) {
     return this.exclusive(async () => {
       const got = new Map<number, Packet>();
       let lastErr: unknown;
-      for (let attempt = 0, stale = 0; attempt < READ_ATTEMPTS && stale < READ_STALE_ATTEMPTS; attempt++) {
+      for (
+        let attempt = 0, stale = 0;
+        attempt < READ_ATTEMPTS && stale < (got.size > 0 ? READ_STALE_PARTIAL : READ_STALE_ATTEMPTS);
+        attempt++
+      ) {
         const before = got.size;
         try {
           const { readMs, gapMs = readMs } = this.timing;

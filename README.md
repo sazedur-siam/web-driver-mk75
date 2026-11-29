@@ -211,10 +211,13 @@ echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="258a", ATTRS{idProduct}=="010c", MODE
   | sudo tee /etc/udev/rules.d/70-mk75.rules
 echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="3554", ATTRS{idProduct}=="fa09", MODE="0660", TAG+="uaccess"' \
   | sudo tee -a /etc/udev/rules.d/70-mk75.rules
+echo 'KERNEL=="hidraw*", KERNELS=="0005:3554:FA07.*", MODE="0660", TAG+="uaccess"' \
+  | sudo tee -a /etc/udev/rules.d/70-mk75.rules
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
-Then replug the keyboard or receiver.
+The first rule is for the cable, the second for the 2.4 GHz receiver and the third for Bluetooth (a Bluetooth device
+has no USB parent, so it is matched by its HID name). Then replug the keyboard or receiver, or reconnect Bluetooth.
 
 ### Project layout
 

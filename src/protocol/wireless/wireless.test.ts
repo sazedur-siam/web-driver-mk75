@@ -187,6 +187,26 @@ describe('Mk75Wireless adapter against the simulator', () => {
     expect(parseProfile(p).activeIndex).toBe(0);
   });
 
+  it('Bluetooth: a nearly complete reply keeps trying past three attempts with nothing new (issue #50)', async () => {
+    const io = new MockWirelessIO();
+    // Unique palette packets after each request in the issue #50 capture (35-packet, 490-byte reply, like the mock's).
+    const counts = [19, 20, 26, 31, 34, 34, 34, 34, 35];
+    let rounds = 0;
+    io.dropReply = (cmd, round, index) => cmd === 0x49 && ((rounds = round), index >= (counts[round - 1] ?? 35));
+    const link = new WirelessLink(io, 0x13, undefined, fast);
+    expect((await link.read(0x49, 0, 0x200, 490)).length).toBe(0x200);
+    expect(rounds).toBe(9); // the old limit gave up after request 8
+  });
+
+  it('Bluetooth: a read that gets no reply at all still gives up after three attempts', async () => {
+    const io = new MockWirelessIO();
+    let requests = 0;
+    io.dropReply = (cmd, round) => cmd === 0x44 && ((requests = round), true);
+    const link = new WirelessLink(io, 0x13, undefined, { ...fast, readMs: 20 });
+    await expect(link.read(0x44, 0, 128)).rejects.toThrow(/timeout reading 0x44 \(0 packets\)/);
+    expect(requests).toBe(3);
+  });
+
   it('Bluetooth: a packet that never arrives still fails the read instead of hanging', async () => {
     const io = new MockWirelessIO();
     io.dropReply = (cmd, _round, index) => cmd === 0x44 && index === 5;
