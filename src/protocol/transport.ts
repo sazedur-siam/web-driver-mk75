@@ -21,6 +21,38 @@ export interface FeatureTransport {
   close(): Promise<void>;
 }
 
+/**
+ * Chrome's `HIDDevice.open()` fails with a bare "Failed to open the device." when the operating system refuses
+ * access (issue #51). Explain the usual causes for the user's platform.
+ */
+export function openErrorMessage(raw: string, platform: string): string {
+  const lines = [
+    `Could not open the keyboard (${raw.replace(/\.$/, '')}).`,
+    'Another program may be using it: close the official LINGBAO driver, OpenRGB, or this website in another tab or window, then try again.',
+  ];
+  if (/mac/i.test(platform)) {
+    lines.push(
+      'On a Mac, allow your browser in System Settings → Privacy & Security → Input Monitoring, then quit the browser fully (Cmd+Q) and open it again.',
+    );
+  } else if (/linux|x11/i.test(platform)) {
+    lines.push('On Linux, add the udev rules from "Linux permissions" in the README, then replug or reconnect the keyboard.');
+  }
+  return lines.join(' ');
+}
+
+const platformName = () =>
+  (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || '';
+
+/** Open a WebHID device, replacing Chrome's bare failure with an explanation (issue #51). */
+export async function openHidDevice(d: HIDDevice): Promise<void> {
+  if (d.opened) return;
+  try {
+    await d.open();
+  } catch (e) {
+    throw new Error(openErrorMessage(e instanceof Error ? e.message : String(e), platformName()));
+  }
+}
+
 export const MK75_USB = {
   vendorId: 0x258a,
   productId: 0x010c,
@@ -84,7 +116,7 @@ export class WebHidTransport implements FeatureTransport {
     const set = new Set<HIDDevice>(candidates);
     for (const d of all) if (d.vendorId === MK75_USB.vendorId && d.productId === MK75_USB.productId) set.add(d);
     const vendor = [...set].filter((d) => d.collections.some((c) => c.usagePage === MK75_USB.usagePage));
-    for (const d of vendor) if (!d.opened) await d.open();
+    for (const d of vendor) await openHidDevice(d);
     const t = new WebHidTransport(vendor);
     // IC2481 boards (519-byte report 0x06) carry everything on 0x06; report 0x05 isn't used.
     for (const id of t.routes.get(0x06)?.size === 0x207 ? [0x06] : [0x05, 0x06]) {

@@ -6,7 +6,7 @@ import { MK75_KEYS } from '../device/mk75Layout';
 import type { Mk75Device } from './device';
 import { G5_FRAME_LEN, G5_REPORT, Mk75G5Wired } from './g5Wired';
 import { Mk75, type Mk75Options } from './mk75';
-import { MK75_USB, WebHidTransport } from './transport';
+import { MK75_USB, openHidDevice, WebHidTransport } from './transport';
 import { WirelessLink } from './wireless/link';
 import { Mk75Wireless } from './wireless/mk75Wireless';
 import { findWirelessInterface, WebHidReportIO, WIRELESS_USAGE } from './wireless/webhid';
@@ -36,7 +36,7 @@ export async function openMk75(picked: HIDDevice[], opts: ConnectOptions = {}): 
   if (!wl) {
     throw new Error('This device does not expose the MK75 configuration interface. Use the USB cable (switch in the middle position), the 2.4 GHz receiver, or Bluetooth.');
   }
-  if (!wl.dev.opened) await wl.dev.open();
+  await openHidDevice(wl.dev);
   const link = new WirelessLink(new WebHidReportIO(wl.dev, wl.size), wl.reportId, opts.onWireless);
   const dev = new Mk75Wireless(link, wl.reportId === 0x15 ? 'combo' : '3632');
   dev.setLiveLeds(MK75_KEYS.map((k) => k.index));
