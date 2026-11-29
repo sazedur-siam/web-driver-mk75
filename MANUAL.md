@@ -224,6 +224,15 @@ Use Chrome, Edge or Opera on a computer. Safari, Firefox and phones aren't suppo
 - Try another USB port or cable.
 - On Linux, see "Linux permissions" in the README.
 
+**It says "Could not open the keyboard" or "Failed to open the device".**
+The browser found the keyboard, but your computer wouldn't let it in.
+- Close anything else that uses the keyboard's settings: the official LINGBAO driver, OpenRGB, or this website
+  in another tab or window. Then try again.
+- **Mac:** open **System Settings → Privacy & Security → Input Monitoring**, turn on your browser, then quit the
+  browser fully (**Cmd + Q**) and open it again. This lets the browser read keyboard input in general, so you can
+  turn it off again when you're done.
+- **Linux:** see "Linux permissions" in the README.
+
 **It says the keyboard isn't connected (2.4 GHz).**
 The keyboard is asleep or not paired. Press any key to wake it, or pair again (switch on **2.4G**, hold
 **Fn + `** for 3 seconds).
