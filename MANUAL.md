@@ -137,19 +137,33 @@ puts back the Fn layer as the app first read it.
 *Key mapping: click a key (here Caps Lock), choose its new job below, then Save to keyboard.*
 
 ### Game mode
-Click **Game mode** at the top of the page before you play. It can turn off the Win key and Caps Lock, stop the
-keyboard from going to sleep, and light up WASD and the arrows. Pick which of these you want in the **Game mode**
-box on the **Key mapping** tab. Click **Game mode on** again after playing to put back exactly what it changed. If
-you changed one of those keys yourself in between, game mode leaves your change alone and tells you.
+Game mode has its own section in the sidebar. Make a **setup** for each kind of game, then click **Game mode** at
+the top of the page before you play. Click **Game mode on** again after playing to put back exactly what it changed.
+If you changed one of those keys yourself in between, game mode leaves your change alone and tells you.
 
+1. Open **Game mode**. Pick a setup, or make one with **+ New setup…** (start from Basic, Shooter, MOBA / RTS,
+   Lights off or Blank, or copy the current one). Give it a name.
+2. **Keys while gaming:** click a key on the drawing, then **Turn off while gaming**, or swap it for another key:
+   click **Swap: press the new key** and press it (combinations like Ctrl + C work), or pick from **Swap to key…**
+   or **Swap to media key…**. The quick toggles turn off Win, Caps Lock, Left Alt, Tab or Esc in one click. Red keys
+   are off, gold keys are swapped.
+3. **Lighting while gaming:** **Keep current**, **Key colours** (pick a colour group, then click keys to add or
+   remove them; drag across keys to add several), or a **Built-in effect** with its brightness, speed and colour.
+   **Off (lights out)** turns the lighting off.
+4. Tick **Never sleep while gaming** to keep a wireless keyboard awake.
+5. Click **Turn on** (or **Game mode** at the top; the gear next to it opens this section).
+
+- Setups can't be edited while game mode is on. Turn it off first.
+- Mouse buttons and macros aren't offered here; set those on the **Key mapping** tab.
 - The keyboard remembers game mode when you unplug it. This browser remembers what to put back, so turn it off from
   the same browser.
-- **WASD lighting** replaces the keyboard's Self-define colours. When game mode goes off they come back from this
+- **Key colours** replaces the keyboard's Self-define colours. When game mode goes off they come back from this
   browser's **Per-key RGB** editor.
 - The keyboard's own <kbd>Fn</kbd>+<kbd>Win</kbd> lock still works in game, without switching to the browser.
+- Setups are saved in this browser and in backups from the **Backup & log** tab.
 
-![Game mode settings](public/manual/game-mode.webp)
-*Game mode: choose what it changes, then click Turn game mode on (or Game mode in the header).*
+![Game mode section](public/manual/game-mode.webp)
+*Game mode: pick or make a setup, choose its keys and lighting, then turn it on.*
 
 ### Make a macro (one key types many keys)
 1. Open **Macros** and click **New macro**.

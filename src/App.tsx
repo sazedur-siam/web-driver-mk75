@@ -4,6 +4,7 @@ import {
   BackupTab,
   ContributeDialog,
   DeviceTab,
+  GameModeTab,
   GuideView,
   KeymapTab,
   LightingTab,
@@ -214,6 +215,13 @@ export default function App() {
     };
   }, [supported]);
 
+  /** Open a section (closes the Guide). The sidebar stays on screen while scrolling, so a section starts at its top. */
+  const openTab = (t: Tab) => {
+    setTab(t);
+    setGuideOpen(false);
+    if (window.scrollY > 0) window.scrollTo({ top: 0 });
+  };
+
   const guide = (
     <PartBoundary resetKey="guide">
       <Suspense fallback={<PartLoading label="the guide" />}>
@@ -256,7 +264,7 @@ export default function App() {
                   <BatteryIcon battery={battery} size={1.25} />
                 </span>
               )}
-              <GameModeToggle api={api} />
+              <GameModeToggle api={api} onSetup={() => openTab('Game mode')} />
               <button onClick={() => void api.disconnect()} disabled={!!api.busy} title={api.busy ? 'Wait for the current write to finish' : undefined}>
                 Disconnect
               </button>
@@ -366,15 +374,7 @@ export default function App() {
       ) : (
         <div className="shell">
           {/* Stays beside the Guide too (nothing highlighted); picking a section closes the Guide. */}
-          <SideNav
-            active={guideOpen ? null : tab}
-            onSelect={(t) => {
-              setTab(t);
-              setGuideOpen(false);
-              // The sidebar stays on screen while scrolling, so a new section starts at its top.
-              if (window.scrollY > 0) window.scrollTo({ top: 0 });
-            }}
-          />
+          <SideNav active={guideOpen ? null : tab} onSelect={openTab} />
           {guideOpen ? (
             guide
           ) : (
@@ -382,6 +382,7 @@ export default function App() {
               <PartBoundary resetKey={tab}>
                 <Suspense fallback={<PartLoading label={tab} />}>
                   {tab === 'Profiles' && <ProfilesTab api={api} />}
+                  {tab === 'Game mode' && <GameModeTab api={api} />}
                   {tab === 'Lighting' && <LightingTab api={api} />}
                   {tab === 'Per-key RGB' && <PerKeyTab api={api} />}
                   {tab === 'Side lights' && <SideLightsTab api={api} />}

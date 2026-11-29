@@ -1,26 +1,35 @@
-/** Game mode's header toggle (in the app shell; the settings card is GameModeCard.tsx, on the Key mapping tab). */
+/** Game mode's header toggle (in the app shell; setups are edited on the Game mode page, GameModeTab.tsx). */
 import { useEffect } from 'react';
-import { describeOptions } from '../protocol/gameMode';
+import { describeSetup } from '../protocol/gameMode';
 import { gameModeStore, turnGameModeOff, turnGameModeOn, useGameModeStatus } from './gameModeStore';
 import type { DeviceApi } from './useDevice';
 
-export function GameModeToggle({ api }: { api: DeviceApi }) {
-  const { status, options, active } = useGameModeStatus(api);
+export function GameModeToggle({ api, onSetup }: { api: DeviceApi; onSetup: () => void }) {
+  const { status, setup, active, activeName } = useGameModeStatus(api);
   const on = status !== 'off';
   // A record none of whose changes are on the keyboard any more (restored elsewhere, a backup, another browser's
   // edits) is stale: forget it once the keyboard has been read.
   useEffect(() => {
     if (active && api.snap && status === 'off' && !api.busy) gameModeStore.clearRecord();
   }, [active, api.snap, status, api.busy]);
+  const name = on ? (activeName ?? setup.name) : setup.name;
   return (
-    <button
-      className={on ? 'primary' : ''}
-      aria-pressed={on}
-      disabled={!!api.busy || !api.snap}
-      onClick={() => void (on ? turnGameModeOff(api) : turnGameModeOn(api))}
-      title={on ? `Game mode is on: ${describeOptions(options)}. Click to put everything back.` : `Game mode: ${describeOptions(options)} (set it up on the Key mapping tab)`}
-    >
-      Game mode{on ? ' on' : ''}
-    </button>
+    <span className="split">
+      <button
+        className={on ? 'primary' : ''}
+        aria-pressed={on}
+        disabled={!!api.busy || !api.snap}
+        onClick={() => void (on ? turnGameModeOff(api) : turnGameModeOn(api))}
+        title={on ? `Game mode is on (${name}). Click to put everything back.` : `Turn on game mode "${name}": ${describeSetup(setup)}`}
+      >
+        Game mode{on ? ' on' : ''}
+      </button>
+      <button className={on ? 'primary' : ''} onClick={onSetup} title="Game mode setups" aria-label="Game mode setups">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+        </svg>
+      </button>
+    </span>
   );
 }

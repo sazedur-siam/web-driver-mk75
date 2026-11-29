@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 
 /** Sections of the app, grouped the way the sidebar shows them. Order here is the order on screen. */
 export const NAV_GROUPS = [
-  { title: null, tabs: ['Profiles'] },
+  { title: null, tabs: ['Profiles', 'Game mode'] },
   { title: 'Lighting', tabs: ['Lighting', 'Per-key RGB', 'Side lights', 'Live effects'] },
   { title: 'Keys', tabs: ['Key mapping', 'Macros', 'Key tester'] },
   { title: 'Keyboard', tabs: ['Device', 'Backup & log'] },
@@ -18,6 +18,12 @@ const ICONS: Record<Tab, ReactNode> = {
       <path d="M12 3 3 8l9 5 9-5-9-5z" />
       <path d="m3 12.5 9 5 9-5" />
       <path d="m3 17 9 5 9-5" />
+    </>
+  ),
+  'Game mode': (
+    <>
+      <path d="M7.5 6.5h9a5 5 0 0 1 4.9 4l.9 4.6a2.6 2.6 0 0 1-4.5 2.2L15.6 15H8.4l-2.2 2.3a2.6 2.6 0 0 1-4.5-2.2l.9-4.6a5 5 0 0 1 4.9-4z" />
+      <path d="M7.5 9.5v3M6 11h3M15.5 10.5h.01M17.5 12.5h.01" />
     </>
   ),
   Lighting: (
