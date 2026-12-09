@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { connectionLabel } from './protocol/device';
 import { WebHidTransport } from './protocol/transport';
 import {
   BackupTab,
@@ -257,7 +258,7 @@ export default function App() {
           {api.dev ? (
             <>
               <span className={`pill ${api.isDemo ? 'demo' : 'ok'}`}>
-                {api.dev.transport.name} · {api.dev.kind === 'wired' ? 'USB' : '2.4G / BT'}
+                {api.dev.transport.name} · {connectionLabel(api.dev.connection).short}
               </span>
               {battery && (
                 <span className="pill" title="Keyboard battery">

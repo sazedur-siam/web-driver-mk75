@@ -69,10 +69,10 @@ describe('CDevG5KB wired frames match OemDrv.exe', () => {
   it('battery reads 87/2, 2 bytes: percent and charging flag', async () => {
     const t = new FakeG5();
     const dev = new Mk75G5Wired(t);
-    expect(await dev.readBattery()).toEqual({ level: 87, charging: true });
+    expect(await dev.readBattery()).toEqual({ level: 87, charging: true, state: 'charging', flags: 0x10 });
     expect(hx(t.sent[0].subarray(0, 7))).toBe('87 02 00 01 00 02 00');
     t.blocks.set('7/2', Uint8Array.of(100, 0x11));
-    expect(await dev.readBattery()).toEqual({ level: 100, charging: false });
+    expect(await dev.readBattery()).toEqual({ level: 100, charging: false, state: 'charged', flags: 0x11 });
   });
 
   it('LED read, matrix write and live frame headers', async () => {
@@ -130,6 +130,7 @@ describe('Mk75G5Wired profile', () => {
   it('is a wired device with palette colours and the layout-B macro store', () => {
     const dev = new Mk75G5Wired(new FakeG5());
     expect(dev.kind).toBe('wired');
+    expect(dev.connection).toBe('usb');
     expect(dev.caps).toEqual({ macros: 'store', paletteIndex: true, battery: true });
     expect(dev.canStream).toBe(true);
   });

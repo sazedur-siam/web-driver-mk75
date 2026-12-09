@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { diagnosticsText, issueUrl, ISSUES_URL } from './report';
+import { connectionLabel } from '../protocol/device';
 import type { DeviceApi } from './useDevice';
 
 const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -25,7 +26,7 @@ export function ReportDialog({ api, onClose }: { api: DeviceApi; onClose: () => 
       diagnosticsText({
         version,
         userAgent: navigator.userAgent,
-        connection: api.dev ? `${api.dev.transport.name} · ${api.dev.kind === 'wired' ? 'USB cable' : '2.4 GHz / Bluetooth'}${api.dev.simulated ? ' (simulator)' : ''}` : null,
+        connection: api.dev ? `${api.dev.transport.name} · ${connectionLabel(api.dev.connection).long}${api.dev.simulated ? ' (simulator)' : ''}` : null,
         modelId: api.modelId ? [...api.modelId].map((b) => b.toString(16).padStart(2, '0')).join(' ') : null,
         theme: document.documentElement.dataset.theme ?? null,
         log: api.log.slice(-50).map((l) => `${new Date(l.t).toLocaleTimeString()} ${l.dir === 'out' ? '→' : l.dir === 'in' ? '←' : '•'} ${l.text}`),

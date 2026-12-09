@@ -59,6 +59,8 @@ export const MK75_USB = {
   /** 2.4 GHz dongle: uses a different (20-byte, checksummed) protocol that this port does not implement. */
   wirelessVendorId: 0x3554,
   wirelessProductId: 0xfa09,
+  /** Bluetooth ("MK75-5.0" / "MK75-3.0"), seen in issue #35. */
+  bluetoothProductId: 0xfa07,
   usagePage: 0xff00,
 } as const;
 

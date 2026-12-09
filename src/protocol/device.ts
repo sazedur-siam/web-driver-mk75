@@ -14,6 +14,48 @@ export interface DeviceCaps {
   battery: boolean;
 }
 
+/**
+ * How the browser reaches the keyboard. 'receiver' = the 2.4 GHz dongle (3554:FA09), 'bluetooth' = 3554:FA07,
+ * 'wireless' = a wireless interface whose product id isn't recognised.
+ */
+export type Connection = 'usb' | 'receiver' | 'bluetooth' | 'wireless';
+
+/** Names for the UI: `short` for the header pill, `long` for sentences. */
+export function connectionLabel(c: Connection): { short: string; long: string } {
+  switch (c) {
+    case 'usb':
+      return { short: 'USB', long: 'USB cable' };
+    case 'receiver':
+      return { short: '2.4G', long: '2.4 GHz receiver' };
+    case 'bluetooth':
+      return { short: 'BT', long: 'Bluetooth' };
+    default:
+      return { short: '2.4G / BT', long: '2.4 GHz / Bluetooth' };
+  }
+}
+
+/** Battery state from the flags byte of the battery reply: 0x01 on battery, 0x10 charging, 0x11 charged. */
+export type BatteryState = 'battery' | 'charging' | 'charged' | 'unknown';
+
+export interface BatteryReading {
+  /** 0..100. */
+  level: number;
+  /** On the cable and not yet reported as charged (keys stay dark meanwhile). */
+  charging: boolean;
+  state: BatteryState;
+  /** The raw flags byte, kept for diagnostics. */
+  flags: number;
+}
+
+/** Decode the [percent, flags] battery reply; null when the percent isn't a percentage (unknown reply). */
+export function decodeBattery(percent: number, flags: number): BatteryReading | null {
+  if (!Number.isInteger(percent) || percent < 0 || percent > 100) return null;
+  const hi = flags & 0xf0;
+  const lo = flags & 0x0f;
+  const state: BatteryState = hi === 0 && lo === 1 ? 'battery' : hi !== 0 && lo === 0 ? 'charging' : hi !== 0 && lo === 1 ? 'charged' : 'unknown';
+  return { level: percent, charging: hi !== 0 && lo === 0, state, flags };
+}
+
 /** Config-block settings the wired 254-byte profile has no field for (layout B boards only). */
 export interface KeyboardSettings {
   /** Debounce level 0..4 (layout B byte 0x03; the official app shows level + 1). */
@@ -47,6 +89,8 @@ export const SIDE_LIGHT_FIELDS: Record<keyof SideLights, { at: number; count: nu
 
 export interface Mk75Device {
   readonly kind: 'wired' | 'wireless';
+  /** USB cable, 2.4 GHz receiver or Bluetooth (kind alone can't tell the last two apart). */
+  readonly connection: Connection;
   readonly transport: { readonly name: string; close(): Promise<void> };
   readonly caps: DeviceCaps;
   readonly simulated?: boolean;
@@ -65,7 +109,7 @@ export interface Mk75Device {
   readonly canStream: boolean;
   /** Send a live frame. Resolves false when it was skipped because the keyboard already shows it (liveGate.ts). */
   sendLiveFrame(rgb: Uint8Array): Promise<boolean>;
-  readBattery?(): Promise<{ level: number; charging: boolean } | null>;
+  readBattery?(): Promise<BatteryReading | null>;
   readSettings?(): Promise<KeyboardSettings>;
   /** Keymap layer 1 (Fn held), wired view like readKeyMatrix. Layout B boards only. */
   readFnLayer?(): Promise<Uint8Array>;

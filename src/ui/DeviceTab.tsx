@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { KeyboardSettings } from '../protocol/device';
+import { connectionLabel, type KeyboardSettings } from '../protocol/device';
 import type { Battery } from './battery';
 import { BatteryIcon } from './BatteryIcon';
 import type { DeviceApi } from './useDevice';
@@ -102,7 +102,7 @@ export function DeviceTab({ api, battery }: { api: DeviceApi; battery: Battery |
             <div>
               <dt>Connection</dt>
               <dd>
-                {dev.transport.name} · {dev.kind === 'wired' ? 'USB cable' : '2.4 GHz receiver / Bluetooth'}
+                {dev.transport.name} · {connectionLabel(dev.connection).long}
               </dd>
             </div>
             {dev.kind === 'wired' && (
