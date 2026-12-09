@@ -196,6 +196,20 @@ turn green. Keys that "double type" turn red. This is handy after changing switc
 ![Key tester tab](public/manual/key-tester.webp)
 *Key tester: keys you've pressed turn green with a press count. Red means a switch double-types.*
 
+### Battery and Eco mode
+Open **Battery** in the sidebar (supported on current MK75 boards over the USB cable, 2.4 GHz receiver and Bluetooth):
+- **Now & Refresh:** see the battery percentage, whether it's charging or full, **Time left in use** (based on your
+  actual drain on 2.4 GHz or Bluetooth), or **Time to full** while charging. Click **↻ Refresh** to read it immediately.
+- **History & drain table:** a chart of the last 24 hours, 7 days or 30 days, plus a table comparing how fast the
+  battery drains on 2.4 GHz vs Bluetooth with lights on, lights off, or live effects running. Only time with the
+  website open and connected is recorded.
+- **Eco mode:** tick **Automatically save power when battery is low** to dim or turn off the backlight and side
+  lights, shorten the sleep timer, and slow or pause live effects below your chosen percentage (for example 20 %).
+  When you plug in the cable (or charge back up), Eco mode puts your previous settings back and leaves anything you
+  changed yourself alone. Use **Try it now** to test your Eco setup anytime.
+- **Notifications:** turn on browser alerts for low battery (20 % and 10 %) and **fully charged** so you know when
+  to unplug the cable.
+
 ### Install it like an app
 Click **Install app** at the top (Chrome or Edge). It then opens from your Start menu or Dock in its own window and
 works offline.

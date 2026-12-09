@@ -8,12 +8,14 @@ import { renderEffect } from '../protocol/effectDesigner';
 import { EffectDesigner } from './EffectDesigner';
 import { effectStore } from './effectStore';
 import { batteryStore } from './batteryStore';
+import { useEco } from './ecoStore';
 import { Keyboard } from './Keyboard';
 import { loadPerKey, perKeyMap } from './perKeyStore';
 import { startTicker } from './ticker';
 import type { DeviceApi } from './useDevice';
 
 const FRAME_MS = 30; // ~33 fps (vendor streams ~50 fps)
+const ECO_FRAME_MS = 100; // ~10 fps while eco mode throttles live streaming
 /** Screen sync samples a tiny downscaled frame: cheap, and plenty for 82 keys. */
 const SCREEN_W = 32;
 const SCREEN_H = 12;
@@ -48,6 +50,13 @@ export function LiveTab({ api }: { api: DeviceApi }) {
   const [fps, setFps] = useState(0);
   /** Frames per second actually sent: frames the keyboard already shows are skipped (protocol/liveGate.ts). */
   const [sentFps, setSentFps] = useState(0);
+  const eco = useEco();
+  const [ecoPausedAt, setEcoPausedAt] = useState<number | null>(null);
+  /** User clicked "Resume anyway": ignore eco pause/throttle for this active eco record. */
+  const [ecoOverrideSince, setEcoOverrideSince] = useState<string | null>(null);
+  const ecoOverridden = !!eco.active && ecoOverrideSince === eco.active.since;
+  const ecoThrottled = !!eco.active && !ecoOverridden && eco.settings.live === 'throttle';
+  const frameMs = ecoThrottled ? ECO_FRAME_MS : FRAME_MS;
 
   const audio = useRef<{ ctx: AudioContext; analyser: AnalyserNode; stream: MediaStream } | null>(null);
   const effect = useRef(new RtEffect(rtMode, speed));
@@ -75,6 +84,21 @@ export function LiveTab({ api }: { api: DeviceApi }) {
     return () => window.removeEventListener('keydown', kd);
   }, [running]);
 
+  // Pause live streaming automatically when Eco mode turns on with live === 'pause'.
+  useEffect(() => {
+    if (!eco.active) {
+      setEcoPausedAt(null);
+      setEcoOverrideSince(null);
+      return;
+    }
+    if (running && !ecoOverridden && eco.settings.live === 'pause') {
+      const level = eco.active.level;
+      setRunning(false);
+      setEcoPausedAt(level);
+      if (dev && snap) void dev.writeProfile(snap.profile).catch(() => undefined);
+    }
+  }, [eco.active, eco.settings.live, ecoOverridden, running, dev, snap]);
+
   // The battery history tags readings taken while a live effect streams.
   useEffect(() => {
     batteryStore.setLive(running);
@@ -95,7 +119,7 @@ export function LiveTab({ api }: { api: DeviceApi }) {
     const bins = new Uint8Array(128);
     let timerDone = false;
     let lastTimerLabel = '';
-    const ticker = startTicker(FRAME_MS, async () => {
+    const ticker = startTicker(frameMs, async () => {
       if (busy) return; // never queue frames behind a slow USB write
       busy = true;
       try {
@@ -162,7 +186,7 @@ export function LiveTab({ api }: { api: DeviceApi }) {
       }
     });
     return () => ticker.stop();
-  }, [running, dev, setError]); // not `api`: it's a new object every render and would restart the clock
+  }, [running, dev, setError, frameMs]); // not `api`: it's a new object every render and would restart the clock
 
   // Laptop battery (Chrome: navigator.getBattery) for the battery signal.
   useEffect(() => {
@@ -288,7 +312,7 @@ export function LiveTab({ api }: { api: DeviceApi }) {
         <header className="card-h">
           <h2>Live preview</h2>
           <span className="muted small" title={running ? "Frames the keyboard already shows aren't sent again" : undefined}>
-            {running ? `streaming · ${fps} fps · ${sentFps} sent/s` : 'stopped'}
+            {running ? `streaming · ${fps} fps${ecoThrottled ? ' (eco)' : ''} · ${sentFps} sent/s` : ecoPausedAt !== null ? `paused by eco mode (battery ${ecoPausedAt}%)` : 'stopped'}
             {running && kind === 'signals' && signal === 'timer' && timerLeft ? ` · ${timerLeft}` : ''}
           </span>
         </header>
@@ -303,11 +327,13 @@ export function LiveTab({ api }: { api: DeviceApi }) {
               className="primary"
               onClick={() => {
                 if (kind === 'signals' && signal === 'timer' && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
+                if (eco.active) setEcoOverrideSince(eco.active.since);
+                setEcoPausedAt(null);
                 setTimerLeft(null);
                 setRunning(true);
               }}
               disabled={!!api.busy || (kind === 'music' && !audioLabel) || (kind === 'screen' && !screenLabel)}>
-              ▶ Start
+              {ecoPausedAt !== null ? '▶ Resume anyway' : '▶ Start'}
             </button>
           )}
           <span className="hint">

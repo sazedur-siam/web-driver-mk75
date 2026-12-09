@@ -7,6 +7,8 @@ import { Mk75Wireless } from '../protocol/wireless/mk75Wireless';
 import { defaultSettings, GAME_KEYS, GAME_TEMPLATES, planGameModeOn } from '../protocol/gameMode';
 import { buildBackup, parseBackup, restoreBackup, type BackupFile } from './backup';
 import { batteryStore } from './batteryStore';
+import { ecoStore } from './ecoStore';
+import { defaultEcoSettings } from '../protocol/eco';
 import { gameModeStore, selectedSetup } from './gameModeStore';
 import { macroStore } from './macroStore';
 import type { DeviceSnapshot } from './useDevice';
@@ -130,5 +132,24 @@ describe('backup', () => {
 
     expect(() => parseBackup(JSON.stringify({ ...buildBackup(snap), battery: { v: 99 } }))).toThrow(/battery/);
     batteryStore.clearHistory();
+  });
+
+  it('carries eco mode settings in backups and rejects damaged eco settings', async () => {
+    macroStore.replaceAll({ macros: [], assignments: {} });
+    ecoStore.restoreSettings(defaultEcoSettings());
+    ecoStore.updateSettings({ enabled: true, threshold: 25, restoreAbove: 40, live: 'pause' });
+    const expected = ecoStore.settings();
+    const dev = new Mk75(new MockMk75(), { readDelayMs: 0, writeDelayMs: 0 });
+    const snap = await read(dev);
+    const file = parseBackup(JSON.stringify(buildBackup(snap)));
+    expect(file.eco).toEqual(expected);
+
+    ecoStore.updateSettings({ enabled: false, threshold: 15 });
+    await restoreBackup(dev, snap, file);
+    expect(ecoStore.settings()).toEqual(expected);
+    expect(ecoStore.get().active).toBeNull();
+
+    expect(() => parseBackup(JSON.stringify({ ...buildBackup(snap), eco: { v: 1, enabled: 'yes' } }))).toThrow(/eco mode/);
+    ecoStore.restoreSettings(defaultEcoSettings());
   });
 });

@@ -7,15 +7,10 @@ Live app: https://lingbao-mk75-web.vercel.app/ · Repo: https://github.com/sazed
 
 ## Index
 
-New plans go here as `NN-short-name.md` with a row in the table below. The hardware checks still open are in
-`TESTING.md`.
+Nothing planned right now. New plans go here as `NN-short-name.md` with a row in a table here. The hardware
+checks still open are in `TESTING.md`.
 
 Table columns: # · Feature · Group · Priority · Effort · Needs hardware?. Effort: S ≈ 1 day or less, M ≈ 2–4 days. "Verify only" = buildable now, but confirm on a real MK75.
-
-| # | Feature | Group | Priority | Effort | Needs hardware? |
-|---|---|---|---|---|---|
-| [01](01-battery-insights.md) | Battery insights: history per connection, time left / time to full, full-charge notification, cycle summary, Refresh | Keyboard | P1 | M | Verify only |
-| [02](02-eco-mode.md) | Eco mode: dim lights, shorten sleep, slow/pause live effects on low battery, restore afterwards (needs 01 step 1) | Keyboard | P2 | M | Verify only |
 
 ## Not possible in a browser (don't plan these)
 

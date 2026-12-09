@@ -101,7 +101,7 @@ Use a text editor and a keyboard/mouse tester website.
 
 ## 8. 2.4 GHz receiver
 
-- [ ] **W1** (P0) Switch to 2.4G, plug in the receiver, **Connect**. The label shows "2.4G / BT", no error appears, and the Lighting tab shows the current effect.
+- [ ] **W1** (P0) Switch to 2.4G, plug in the receiver, **Connect**. The label shows "2.4G", no error appears, and the Lighting tab shows the current effect.
 - [ ] **W2** (P1) Connect while the keyboard is asleep. A clear "keyboard is not connected" message appears, and connecting works after a key press.
 - [ ] **W3** (P0) Change the effect, speed and brightness, then save. The keyboard updates. Only one colour swatch plus Colourful should be offered.
 - [ ] **W4** (P0) Repeat P1 over 2.4G. The correct keys light up.
@@ -129,6 +129,18 @@ Use a text editor and a keyboard/mouse tester website.
 - [ ] **G7** (P0) Cable and 2.4G: a setup that swaps Caps Lock → Left Ctrl and F1 → Mute. Both work in game; after game mode off both are back.
 - [ ] **G8** (P1) **Built-in effect** (Respire, brightness 2) and **Off (lights out)**: the effect applies on; the old effect returns off.
 - [ ] **G9** (P1) **Key colours** with your own groups: the keys light as drawn on the page.
+
+## 9b. Battery and Eco mode
+
+- [ ] **BA1** (P0) Set the sleep timer to 30 s on 2.4G with the **Battery** tab open. Battery polling (every 5 min) does not prevent the keyboard from entering sleep after 30 s.
+- [ ] **BA2** (P1) Plug in the cable until 100 %: note whether the state switches to "Fully charged" (`0x11`) or stays "Charging" (`0x10`), and confirm the "MK75 is fully charged" notification fires once: ______
+- [ ] **BA3** (P1) Over Bluetooth (`3554:FA07`), the top-right pill says "BT" and the **Battery** tab reads the percentage.
+- [ ] **BA4** (P2) Click **↻ Refresh** while the keyboard is asleep on 2.4G: the asleep hint appears without clearing the last reading, and Refresh succeeds after waking the keyboard with a key press.
+- [ ] **E1** (P0) On 2.4G, click **Try it now** in **Eco mode** (default settings): backlight dims to level 1, side lights turn off (one blink), sleep becomes 2 minutes, and the **Eco** pill appears in the header. Click **Turn off now** (or plug in the cable): previous backlight, side lights and sleep timer return.
+- [ ] **E2** (P0) While Eco mode is on, change the lighting effect on the **Lighting** tab, then turn Eco mode off: your new effect stays, while the previous sleep timer and side lights come back.
+- [ ] **E3** (P1) Start from **Self-define** with custom per-key colours, set Eco backlight to **Turn off**, run **Try it now**, then **Turn off now**: Self-define returns with the same per-key colours intact.
+- [ ] **E4** (P1) Turn **Game mode** on first, then trigger Eco mode: side lights change immediately while the Eco card notes that backlight and sleep are waiting for Game mode; turn Game mode off and confirm Eco applies them.
+- [ ] **E5** (P1) Stream **Rainbow wave** on **Live effects** while Eco mode is on: with **Slow down (~10 fps)** it runs around 10 fps (`(eco)`); with **Pause streaming** it stops and restores saved lighting, offering **▶ Resume anyway**.
 
 ## 10. Themes and browser
 

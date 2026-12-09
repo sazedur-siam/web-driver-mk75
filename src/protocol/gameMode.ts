@@ -11,8 +11,11 @@
  * lock (Fn + LWin) is separate and keeps working.
  */
 import { MK75_KEYS } from '../device/mk75Layout';
+import { ALLOWED_PROFILE_BYTES, diffBytes, isByte, P_SLEEP, profileUndoGroups, restoreByteGroups, type ByteChange } from './byteRecord';
 import { decodeAction, describeAction, getKeyCode, setKeyCode } from './keycodes';
 import { CUSTOM_MODE_INDEX, LED_MODES, LEVELS, PALETTE_SIZE, parseProfile, patchProfile, PER_MODE_SLOTS, type RGB } from './lighting';
+
+export { P_SLEEP, type ByteChange };
 
 /** One key rule: `code` is the wired key code to put on the key while gaming; 0 disables it. */
 export interface GameKeyRule {
@@ -53,11 +56,6 @@ export interface KeyChange {
   before: number;
   after: number;
 }
-export interface ByteChange {
-  at: number;
-  before: number;
-  after: number;
-}
 
 /** What game mode changed, with both values, so undo can tell whether the user changed something since. */
 export interface GameModeRecord {
@@ -68,8 +66,6 @@ export interface GameModeRecord {
   perKeyWritten: boolean;
 }
 
-/** Profile sleep byte: 0xFF = never (lighting.ts header). */
-export const P_SLEEP = 0x11;
 const SLEEP_NEVER = 0xff;
 const DISABLED = 0;
 /** The Fn key's code: the firmware handles it, never write it (CLAUDE.md rule 3). */
@@ -102,10 +98,6 @@ export function isGameCode(code: number) {
 /** Effects a setup may switch to: the visible ones except Self-define (that's the colour-groups option). */
 export const GAME_EFFECTS = LED_MODES.filter((m) => !m.hidden && m.index !== CUSTOM_MODE_INDEX);
 
-/** Profile bytes game mode may touch: the sleep byte and what patchProfile writes for a mode switch. */
-const ALLOWED_BYTES = new Set<number>([P_SLEEP, 0x04, 0x05, 0x06, 0x14, 0x15]);
-for (let i = 0; i < PER_MODE_SLOTS * 2; i++) ALLOWED_BYTES.add(0x16 + i);
-
 const label = (index: number) => MK75_KEYS.find((k) => k.index === index)?.label ?? `key ${index}`;
 const NICE: Record<string, string> = {
   LWin: 'Win', CapsLock: 'Caps Lock', FN: 'Fn', LAlt: 'Left Alt', RAlt: 'Right Alt', LCtrl: 'Left Ctrl', RCtrl: 'Right Ctrl',
@@ -119,12 +111,6 @@ export const describeCode = (code: number) => (code === DISABLED ? 'off' : descr
 /** A key game mode must not touch: the Fn key, device functions (07) and the Fn type (0D) are firmware's. */
 function untouchable(code: number) {
   return code === FN_CODE || [0x07, 0x0d].includes(code & 0xff);
-}
-
-function diffBytes(before: Uint8Array, after: Uint8Array): ByteChange[] {
-  const out: ByteChange[] = [];
-  for (let i = 0; i < before.length; i++) if (before[i] !== after[i]) out.push({ at: i, before: before[i], after: after[i] });
-  return out;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -287,7 +273,6 @@ export interface PlanOff {
 export function planGameModeOff(matrix: Uint8Array, profile: Uint8Array, r: GameModeRecord): PlanOff {
   assertRecord(r);
   let m = matrix;
-  const p = new Uint8Array(profile);
   let restored = 0;
   const leftAsIs: string[] = [];
   for (const k of r.keys) {
@@ -298,20 +283,8 @@ export function planGameModeOff(matrix: Uint8Array, profile: Uint8Array, r: Game
   }
   // The sleep timer and the lighting bytes are restored independently, each only if all its bytes are still
   // game mode's: restoring half of a lighting change would leave a mixed effect.
-  const groups: [string, ByteChange[]][] = [
-    ['sleep timer', r.profile.filter((b) => b.at === P_SLEEP)],
-    ['lighting', r.profile.filter((b) => b.at !== P_SLEEP)],
-  ];
-  for (const [name, bytes] of groups) {
-    if (!bytes.length) continue;
-    if (bytes.some((b) => p[b.at] !== b.after)) {
-      leftAsIs.push(`The ${name} was changed after game mode started, so it was left as it is`);
-      continue;
-    }
-    for (const b of bytes) p[b.at] = b.before;
-    restored++;
-  }
-  return { matrix: m, profile: p, restored, leftAsIs };
+  const prof = restoreByteGroups(profile, profileUndoGroups(r.profile), 'game mode');
+  return { matrix: m, profile: prof.bytes, restored: restored + prof.restored, leftAsIs: [...leftAsIs, ...prof.leftAsIs] };
 }
 
 export type GameModeStatus = 'on' | 'partial' | 'off';
@@ -328,7 +301,6 @@ export function gameModeStatus(r: GameModeRecord | null, matrix: Uint8Array | un
 // ---------------------------------------------------------------------------------------------------------------
 // Validation of stored values
 
-const isByte = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 0xff;
 const isU32 = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 0xffffffff;
 const isLevel = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < LEVELS;
 const isRgb = (v: unknown): v is RGB => Array.isArray(v) && v.length === 3 && v.every(isByte);
@@ -336,7 +308,7 @@ const isRgb = (v: unknown): v is RGB => Array.isArray(v) && v.length === 3 && v.
 function assertRecord(r: GameModeRecord) {
   for (const k of r.keys)
     if (!isGameKey(k.index) || untouchable(k.before) || !isGameCode(k.after)) throw new Error(`Game mode record names a key change it never makes (${k.index})`);
-  for (const b of r.profile) if (!ALLOWED_BYTES.has(b.at)) throw new Error(`Game mode record names a lighting byte it never changes (0x${b.at.toString(16)})`);
+  for (const b of r.profile) if (!ALLOWED_PROFILE_BYTES.has(b.at)) throw new Error(`Game mode record names a lighting byte it never changes (0x${b.at.toString(16)})`);
 }
 
 /** Validate a stored record; null if it's damaged or names anything game mode never touches. */

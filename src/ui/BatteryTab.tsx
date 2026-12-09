@@ -20,6 +20,7 @@ import { lightsOf } from '../protocol/lightsState';
 import { BatteryChart } from './BatteryChart';
 import { BatteryIcon } from './BatteryIcon';
 import { batteryStore, useBatteryState } from './batteryStore';
+import { EcoCard } from './EcoCard';
 import type { DeviceApi } from './useDevice';
 import { useNow } from './useNow';
 
@@ -208,6 +209,8 @@ export function BatteryTab({ api }: { api: DeviceApi }) {
           </dl>
           <p className="hint">Hours of use only count time this page was open. For wear, compare the drain table over several weeks rather than any single number.</p>
         </section>
+
+        <EcoCard api={api} />
 
         <section className="card">
           <h2>Notifications and data</h2>
