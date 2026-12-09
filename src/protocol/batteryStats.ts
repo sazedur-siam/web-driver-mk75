@@ -407,6 +407,12 @@ export function nextFull(prev: FullState, r: Pick<BatteryReading, 'state' | 'lev
 // ---------------------------------------------------------------------------------------------------------------
 // Wording
 
+/** The history as CSV (for an issue or a spreadsheet): time in ISO form, then the sample's fields. */
+export function toCsv(samples: Sample[]): string {
+  const rows = samples.map((s) => [new Date(s.t * 1000).toISOString(), s.t, s.level, s.state, s.connection, s.lights].join(','));
+  return ['time,unix,level,state,connection,lights', ...rows].join('\n') + '\n';
+}
+
 /** "about 1 h 10 min", "about 3 days"; null stays null. */
 export function formatDuration(totalHours: number | null): string | null {
   if (totalHours === null || !Number.isFinite(totalHours) || totalHours < 0) return null;

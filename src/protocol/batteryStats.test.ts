@@ -22,6 +22,7 @@ import {
   runs,
   serializeLog,
   summary,
+  toCsv,
   type BatteryLog,
   type FullState,
   type Lights,
@@ -256,6 +257,13 @@ describe('full-charge notification', () => {
 });
 
 describe('wording', () => {
+  it('exports the history as CSV', () => {
+    expect(toCsv([s(T0, 80), s(T0 + 600, 100, 'charged', 'usb', 'off')])).toBe(
+      ['time,unix,level,state,connection,lights', `${new Date(T0 * 1000).toISOString()},${T0},80,battery,receiver,on`, `${new Date((T0 + 600) * 1000).toISOString()},${T0 + 600},100,charged,usb,off`, ''].join('\n'),
+    );
+    expect(toCsv([])).toBe('time,unix,level,state,connection,lights\n');
+  });
+
   it('formats durations', () => {
     expect(formatDuration(null)).toBeNull();
     expect(formatDuration(-1)).toBeNull();

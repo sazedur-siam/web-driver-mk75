@@ -6,6 +6,7 @@ import { MockWirelessIO } from '../protocol/wireless/mockWireless';
 import { Mk75Wireless } from '../protocol/wireless/mk75Wireless';
 import { defaultSettings, GAME_KEYS, GAME_TEMPLATES, planGameModeOn } from '../protocol/gameMode';
 import { buildBackup, parseBackup, restoreBackup, type BackupFile } from './backup';
+import { batteryStore } from './batteryStore';
 import { gameModeStore, selectedSetup } from './gameModeStore';
 import { macroStore } from './macroStore';
 import type { DeviceSnapshot } from './useDevice';
@@ -99,5 +100,35 @@ describe('backup', () => {
     expect(parseBackup(JSON.stringify(old)).gameMode).toBeUndefined();
     expect(() => parseBackup(JSON.stringify({ ...buildBackup(snap), gameMode: { lighting: 'disco' } }))).toThrow(/game mode/);
     expect(() => parseBackup(JSON.stringify({ ...buildBackup(snap), gameMode: { setups: [], selected: 'x' } }))).toThrow(/game mode/);
+  });
+
+  it('merges battery history on restore instead of erasing newer readings, and rejects damaged history', async () => {
+    macroStore.replaceAll({ macros: [], assignments: {} });
+    batteryStore.clearHistory();
+    const dev = new Mk75(new MockMk75(), { readDelayMs: 0, writeDelayMs: 0 });
+    const snap = await read(dev);
+    const now = Math.floor(Date.now() / 1000);
+    const t1 = now - 3600;
+    const t2 = now - 1800;
+    batteryStore.mergeHistory({
+      v: 1,
+      samples: [{ t: t1, level: 75, state: 'battery', connection: 'receiver', lights: 'on' }],
+      lifetime: { firstSeen: t1, chargedPercent: 20, fullCharges: 1 },
+    });
+    const file = parseBackup(JSON.stringify(buildBackup(snap)));
+    expect(file.battery?.samples).toHaveLength(1);
+
+    // A newer reading arrives after the backup was taken; restoring keeps both.
+    batteryStore.mergeHistory({
+      v: 1,
+      samples: [{ t: t2, level: 70, state: 'battery', connection: 'receiver', lights: 'on' }],
+      lifetime: { firstSeen: t1, chargedPercent: 40, fullCharges: 1 },
+    });
+    await restoreBackup(dev, snap, file);
+    expect(batteryStore.get().log.samples.map((s) => s.t)).toEqual([t1, t2]);
+    expect(batteryStore.get().log.lifetime.chargedPercent).toBe(40);
+
+    expect(() => parseBackup(JSON.stringify({ ...buildBackup(snap), battery: { v: 99 } }))).toThrow(/battery/);
+    batteryStore.clearHistory();
   });
 });

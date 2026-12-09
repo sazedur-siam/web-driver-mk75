@@ -5,7 +5,7 @@ export const NAV_GROUPS = [
   { title: null, tabs: ['Profiles', 'Game mode'] },
   { title: 'Lighting', tabs: ['Lighting', 'Per-key RGB', 'Side lights', 'Live effects'] },
   { title: 'Keys', tabs: ['Key mapping', 'Macros', 'Key tester'] },
-  { title: 'Keyboard', tabs: ['Device', 'Backup & log'] },
+  { title: 'Keyboard', tabs: ['Device', 'Battery', 'Backup & log'] },
 ] as const;
 
 export type Tab = (typeof NAV_GROUPS)[number]['tabs'][number];
@@ -69,6 +69,12 @@ const ICONS: Record<Tab, ReactNode> = {
     <>
       <rect x="6" y="6" width="12" height="12" rx="2" />
       <path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5" />
+    </>
+  ),
+  Battery: (
+    <>
+      <rect x="2.5" y="7" width="17" height="10" rx="2.2" />
+      <path d="M21.5 10.5v3M6 10.5v3M9.5 10.5v3" />
     </>
   ),
   'Backup & log': (

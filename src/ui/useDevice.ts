@@ -5,6 +5,7 @@ import { connectionLabel, type Mk75Device } from '../protocol/device';
 import { Mk75 } from '../protocol/mk75';
 import { WirelessLink } from '../protocol/wireless/link';
 import { Mk75Wireless } from '../protocol/wireless/mk75Wireless';
+import { batteryStore } from './batteryStore';
 import { toHex } from './profileStore';
 
 export interface LogLine {
@@ -164,10 +165,19 @@ export function useDevice() {
             return attach(new Mk75(new MockMk75(), { onFrame: wiredLog }), 'demo-wired');
           }
           const { MockWirelessIO } = await import('../protocol/wireless/mockWireless');
-          const w = new Mk75Wireless(new WirelessLink(new MockWirelessIO(), 0x13, wirelessLog, { pace: 2, livePace: 1, ackMs: 800, readMs: 800 }), '3632');
+          const io = new MockWirelessIO();
+          const w = new Mk75Wireless(new WirelessLink(io, 0x13, wirelessLog, { pace: 2, livePace: 1, ackMs: 800, readMs: 800 }), '3632');
           w.setLiveLeds(MK75_KEYS.map((k) => k.index));
           w.connection = 'receiver';
-          return attach(w, 'demo-wireless');
+          await attach(w, 'demo-wireless');
+          (window as unknown as { __mk75?: unknown }).__mk75 = {
+            dev: w,
+            setBattery: (level: number, flags = 0x01) => {
+              io.battery = [level, flags];
+              return batteryStore.refresh(w);
+            },
+          };
+          return;
         }
         throw new Error('The simulators are only available in development builds.');
       }),

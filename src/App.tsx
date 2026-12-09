@@ -3,6 +3,7 @@ import { connectionLabel } from './protocol/device';
 import { WebHidTransport } from './protocol/transport';
 import {
   BackupTab,
+  BatteryTab,
   ContributeDialog,
   DeviceTab,
   GameModeTab,
@@ -25,7 +26,7 @@ import { usePwa } from './ui/pwa';
 import { loadPresetFromHash } from './ui/presetStore';
 import { SharedPresetBanner } from './ui/SharedPresetBanner';
 import { readSession, useDevice } from './ui/useDevice';
-import { useBattery } from './ui/battery';
+import { useBattery } from './ui/batteryStore';
 import { BatteryIcon } from './ui/BatteryIcon';
 import { GameModeToggle } from './ui/GameModeToggle';
 import { SideNav, TABS, type Tab } from './ui/SideNav';
@@ -148,7 +149,7 @@ let resumeTried = false;
 
 export default function App() {
   const api = useDevice();
-  const battery = useBattery(api.dev);
+  const battery = useBattery(api.dev, api.snap?.profile);
   const [tab, setTab] = useState<Tab>(readTab);
   const [testerOnly, setTesterOnly] = useState(false);
   const [guideOpen, setGuideOpen] = useState(() => load(session, GUIDE_KEY) === '1');
@@ -391,7 +392,8 @@ export default function App() {
                   {tab === 'Key mapping' && <KeymapTab api={api} />}
                   {tab === 'Macros' && <MacrosTab api={api} />}
                   {tab === 'Key tester' && <TesterTab api={api} />}
-                  {tab === 'Device' && <DeviceTab api={api} battery={battery} />}
+                  {tab === 'Device' && <DeviceTab api={api} battery={battery} onOpenBattery={() => openTab('Battery')} />}
+                  {tab === 'Battery' && <BatteryTab api={api} />}
                   {tab === 'Backup & log' && <BackupTab api={api} />}
                 </Suspense>
               </PartBoundary>

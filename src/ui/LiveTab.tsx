@@ -7,6 +7,7 @@ import { batteryColours, clockColours, coloursToFrame, timerColours } from '../p
 import { renderEffect } from '../protocol/effectDesigner';
 import { EffectDesigner } from './EffectDesigner';
 import { effectStore } from './effectStore';
+import { batteryStore } from './batteryStore';
 import { Keyboard } from './Keyboard';
 import { loadPerKey, perKeyMap } from './perKeyStore';
 import { startTicker } from './ticker';
@@ -72,6 +73,12 @@ export function LiveTab({ api }: { api: DeviceApi }) {
     };
     window.addEventListener('keydown', kd);
     return () => window.removeEventListener('keydown', kd);
+  }, [running]);
+
+  // The battery history tags readings taken while a live effect streams.
+  useEffect(() => {
+    batteryStore.setLive(running);
+    return () => batteryStore.setLive(false);
   }, [running]);
 
   // Frame loop.
