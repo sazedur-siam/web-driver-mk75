@@ -21,6 +21,8 @@ export class MockWirelessIO implements ReportIO {
   liveFrames = 0;
   badChecksums = 0;
   online = true;
+  /** Battery reply [percent, flags]: 0x01 on battery, 0x10 charging, 0x11 charged. Tests and the dev hook change it. */
+  battery: [number, number] = [80, 0x01];
   /** LED-profile reads still to answer like a sleeping keyboard: zeros, only 5A A5 kept. */
   asleepReads = 0;
   /** Lose a read-reply packet on its way to the host, like Bluetooth does (issue #32). `round` counts requests per cmd from 1. */
@@ -89,7 +91,7 @@ export class MockWirelessIO implements ReportIO {
       [WCmd.GetPalette]: () => this.palette.subarray(0, 490),
       [WCmd.GetColors]: () => this.colors,
       [WCmd.Online]: () => Uint8Array.of(this.online ? 1 : 0, 0),
-      [WCmd.GetOnBoard]: () => Uint8Array.of(80, 0x01), // 80 %, on battery
+      [WCmd.GetOnBoard]: () => Uint8Array.of(this.battery[0], this.battery[1]), // default: 80 %, on battery
     };
     if (sources[p.cmd]) return this.reply(p.cmd, sources[p.cmd]());
 

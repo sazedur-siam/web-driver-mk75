@@ -126,16 +126,32 @@ hardware. They are hidden on the live site and only appear when you run it local
   to the keyboard as per-key colours. Only typing inside the test box is counted, and counts stay in the browser.
 
 ### Device
-- Connection type, MK75 model check, battery level with a header icon and a browser notification below 20 % and
-  10 % (2.4 GHz receivers with report ID 0x13 and current MK75 boards on the cable).
+- Exact connection type (`USB cable`, `2.4 GHz receiver` or `Bluetooth`), MK75 model check, and battery readout with
+  manual **Refresh**.
 - Sleep timer (Never, 30 s … 20 min).
 - Debounce level 1–5 and knob mode (volume or lighting), experimental: current MK75 boards over the cable or
   2.4 GHz. Raise debounce if a key types twice.
 - Reference list of the MK75's built-in Fn shortcuts, with unconfirmed ones marked "likely".
 
+### Battery & Eco mode
+- **Battery history & chart:** records battery readings while connected (up to 120 days), colour-coded by connection
+  (2.4 GHz, Bluetooth, cable), dotted while the backlight is off, and shaded while charging. Exportable as CSV.
+- **Mode-aware drain & charge estimates:** tracks `%/h` separately per connection and lighting state (lights on,
+  lights off, live effect), estimates hours left in use and calendar days at your pace, and estimates time to full
+  while charging.
+- **Charging & cycle summary:** last full charge, last charge session, typical 80 → 100 % top-up time, observed
+  use between full charges, and cumulative equivalent cycles.
+- **Notifications:** optional browser alerts below 20 % and 10 %, plus a **fully charged** alert when it's ready to
+  unplug.
+- **Eco mode (automatic power saving):** opt-in rule that triggers below your chosen battery threshold on wireless
+  connections—dims or turns off the backlight and side lights, shortens the sleep timer, and slows (~10 fps) or
+  pauses live effects—then restores exactly what it changed when charging or back above the restore level. Stacks
+  safely with Game mode.
+
 ### Backup & log
-- One file holds the lighting block, key matrix, palette, macros, profiles and custom effects. Restore writes
-  them back in the official driver's order.
+- One file holds the lighting block, key matrix, palette, side lights, macros, profiles, custom effects, Game mode
+  setups, Eco mode settings and battery history (merged on restore so newer readings aren't lost). Restore writes
+  keyboard blocks back in the official driver's order.
 - A raw HID traffic log for troubleshooting.
 
 ### App

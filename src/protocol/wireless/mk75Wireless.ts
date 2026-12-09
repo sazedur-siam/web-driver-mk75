@@ -11,7 +11,7 @@
  *  Per-key colours (cmd 0x02, sub = group), 0x17A B: R/G/B planes of 126.
  *  Live stream (cmd 0x88, no ack): groups [R,G,B,count,led...], <= 200 bytes.
  */
-import { SIDE_LIGHT_FIELDS, type DeviceCaps, type KeyboardSettings, type Mk75Device, type SideLights } from '../device';
+import { decodeBattery, SIDE_LIGHT_FIELDS, type BatteryReading, type Connection, type DeviceCaps, type KeyboardSettings, type Mk75Device, type SideLights } from '../device';
 import { PROFILE_LEN } from '../mk75';
 import { LED_GROUP_LEN, PER_MODE_SLOTS } from '../lighting';
 import { STORE_BLOCK, STORE_BLOCKS } from '../macro';
@@ -96,6 +96,8 @@ const WIRELESS_OPS: LayoutBOps = {
 
 export class Mk75Wireless implements Mk75Device {
   readonly kind: 'wired' | 'wireless';
+  /** Set by the connect code from the USB product id; the cable board is always 'usb'. */
+  connection: Connection;
   readonly caps: DeviceCaps;
   readonly canStream = true;
   readonly transport: { name: string; close(): Promise<void> };
@@ -131,6 +133,7 @@ export class Mk75Wireless implements Mk75Device {
     private ops: LayoutBOps = WIRELESS_OPS,
   ) {
     this.kind = flavour === 'g5wired' ? 'wired' : 'wireless';
+    this.connection = flavour === 'g5wired' ? 'usb' : 'wireless';
     this.caps = { macros: flavour === 'combo' ? false : 'store', paletteIndex: flavour === 'g5wired', battery: flavour !== 'combo' };
     this.simulated = link.io.name.startsWith('Simulated');
     this.transport = { name: `${link.io.name}`, close: () => link.close() };
@@ -463,10 +466,9 @@ export class Mk75Wireless implements Mk75Device {
   }
 
   /** [percent, flags]; flags 0x01 on battery, 0x10 charging (keys go dark), 0x11 charged (hw-re-docs). */
-  async readBattery(): Promise<{ level: number; charging: boolean } | null> {
+  async readBattery(): Promise<BatteryReading | null> {
     if (this.flavour === 'combo') return null;
     const r = this.flavour === 'g5wired' ? await this.link.read(0x87, 2, 2) : await this.link.read(WCmd.GetOnBoard, 0, 2);
-    if (r[0] > 100) return null; // not a percentage: unknown reply
-    return { level: r[0], charging: (r[1] & 0xf0) !== 0 && (r[1] & 0x0f) === 0 };
+    return decodeBattery(r[0], r[1]); // null when the percent isn't a percentage: unknown reply
   }
 }

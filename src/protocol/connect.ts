@@ -3,7 +3,7 @@
  * 2.4 GHz receiver 3554:FA09 or Bluetooth 3554:FA07 (issue #35) (20-byte reports on page 0xFF02).
  */
 import { MK75_KEYS } from '../device/mk75Layout';
-import type { Mk75Device } from './device';
+import type { Connection, Mk75Device } from './device';
 import { G5_FRAME_LEN, G5_REPORT, Mk75G5Wired } from './g5Wired';
 import { Mk75, type Mk75Options } from './mk75';
 import { MK75_USB, openHidDevice, WebHidTransport } from './transport';
@@ -25,6 +25,14 @@ export interface ConnectOptions extends Mk75Options {
   onWireless?: (dir: 'out' | 'in', body: Uint8Array) => void;
 }
 
+/** Which kind of wireless link a vendor/product id pair is (the cable is decided elsewhere, by its feature reports). */
+export function wirelessConnection(vendorId: number, productId: number): Connection {
+  if (vendorId !== MK75_USB.wirelessVendorId) return 'wireless';
+  if (productId === MK75_USB.wirelessProductId) return 'receiver';
+  if (productId === MK75_USB.bluetoothProductId) return 'bluetooth';
+  return 'wireless';
+}
+
 export async function openMk75(picked: HIDDevice[], opts: ConnectOptions = {}): Promise<Mk75Device> {
   if (picked.some(hasWired)) {
     const t = await WebHidTransport.openDevices(picked);
@@ -40,6 +48,7 @@ export async function openMk75(picked: HIDDevice[], opts: ConnectOptions = {}): 
   const link = new WirelessLink(new WebHidReportIO(wl.dev, wl.size), wl.reportId, opts.onWireless);
   const dev = new Mk75Wireless(link, wl.reportId === 0x15 ? 'combo' : '3632');
   dev.setLiveLeds(MK75_KEYS.map((k) => k.index));
+  dev.connection = wirelessConnection(wl.dev.vendorId, wl.dev.productId);
   if (!(await dev.online().catch(() => true))) {
     throw new Error('The receiver is connected but the keyboard is not. Wake it with a key press, or pair it (switch to 2.4G, hold Fn+` for 3 s).');
   }

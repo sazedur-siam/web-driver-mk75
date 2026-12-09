@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { KeyboardSettings } from '../protocol/device';
+import { connectionLabel, type KeyboardSettings } from '../protocol/device';
 import type { Battery } from './battery';
 import { BatteryIcon } from './BatteryIcon';
+import { batteryStore, useBatteryState } from './batteryStore';
+import { formatAgo } from '../protocol/batteryStats';
+import { useNow } from './useNow';
 import type { DeviceApi } from './useDevice';
 
 /** Sleep timer: profile[0x11] = 0xFF (off) or seconds/30 (vendor default SleepUI/SleepHW tables). */
@@ -51,8 +54,10 @@ const SHORTCUTS: [string, string, boolean?][] = [
   ['Fn + Esc (hold)', 'Factory reset', true],
 ];
 
-export function DeviceTab({ api, battery }: { api: DeviceApi; battery: Battery | null }) {
+export function DeviceTab({ api, battery, onOpenBattery }: { api: DeviceApi; battery: Battery | null; onOpenBattery?: () => void }) {
   const { snap, dev, modelId } = api;
+  const bs = useBatteryState();
+  const nowMs = useNow();
   const current = snap?.profile[P_SLEEP] ?? 0xff;
   const [sleep, setSleep] = useState(current);
   useEffect(() => setSleep(current), [current]);
@@ -102,7 +107,7 @@ export function DeviceTab({ api, battery }: { api: DeviceApi; battery: Battery |
             <div>
               <dt>Connection</dt>
               <dd>
-                {dev.transport.name} · {dev.kind === 'wired' ? 'USB cable' : '2.4 GHz receiver / Bluetooth'}
+                {dev.transport.name} · {connectionLabel(dev.connection).long}
               </dd>
             </div>
             {dev.kind === 'wired' && (
@@ -111,15 +116,27 @@ export function DeviceTab({ api, battery }: { api: DeviceApi; battery: Battery |
                 <dd>{idHex ? `${idHex}${isMk75 ? ' (MK75 ✓)' : ' (unexpected)'}` : 'no answer'}</dd>
               </div>
             )}
-            {battery && (
+            {dev.caps.battery && (battery || bs.error) && (
               <div>
                 <dt>Battery</dt>
                 <dd>
-                  <BatteryIcon battery={battery} size={1.6} />
-                  {battery.charging ? ' charging (the keys stay dark until it is unplugged)' : ''}
+                  {battery && <BatteryIcon battery={battery} size={1.6} />}
+                  {battery?.charging ? ' charging (the keys stay dark until it is unplugged)' : ''}
+                  {bs.current?.state === 'charged' ? ' fully charged' : ''}
+                  <button className="small" style={{ marginLeft: 8 }} disabled={bs.reading || !!api.busy} onClick={() => void batteryStore.refresh(dev)} title="Read the battery now">
+                    {bs.reading ? 'Reading…' : '↻ Refresh'}
+                  </button>
+                  {bs.readAt && <span className="muted small"> updated {formatAgo(Math.max(0, Math.round((nowMs - bs.readAt) / 1000)))}</span>}
+                  {onOpenBattery && (
+                    <button className="small" style={{ marginLeft: 8 }} onClick={onOpenBattery}>
+                      History &amp; estimates
+                    </button>
+                  )}
+                  {bs.error === 'asleep' && <span className="hint warn"> The keyboard didn't answer. Press a key on it, then Refresh.</span>}
+                  {bs.error === 'failed' && <span className="hint warn"> The battery couldn't be read just now.</span>}
                   {notify === 'default' && (
                     <button className="small" style={{ marginLeft: 8 }} onClick={() => void Notification.requestPermission().then(setNotify)}>
-                      Notify me when low
+                      Battery notifications
                     </button>
                   )}
                 </dd>

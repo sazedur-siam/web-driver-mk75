@@ -130,7 +130,7 @@ describe('2.4 GHz capture from issue #31', () => {
     const { dev } = open();
     expect(hex((await dev.checkModel())!)).toBe(cable.modelId);
     expect(await dev.readSettings()).toEqual({ debounce: 2, knob: 0 });
-    expect(await dev.readBattery()).toEqual({ level: 100, charging: false }); // 64 01: on battery
+    expect(await dev.readBattery()).toMatchObject({ level: 100, charging: false }); // 64 01: on battery
     const p = await dev.readProfile();
     expect(p[0x04]).toBe(0);
     expect(modeByHw(p[0x05], false)?.name).toBe('Colorful waterfall'); // was Neon stream on the cable

@@ -5,7 +5,11 @@
 import type { Mk75Device, SideLights } from '../protocol/device';
 import { PAGE_LEN, PROFILE_LEN } from '../protocol/mk75';
 import { writeSideLightsIfChanged } from './applyProfile';
+import { parseBatteryLog, serializeLog } from '../protocol/batteryStats';
+import { parseEcoSettings, type EcoSettings } from '../protocol/eco';
 import { parseSettings, type GameModeSettings } from '../protocol/gameMode';
+import { batteryStore } from './batteryStore';
+import { ecoStore } from './ecoStore';
 import { effectStore, isEffectList } from './effectStore';
 import { gameModeStore } from './gameModeStore';
 import { isMacroState, macroStore } from './macroStore';
@@ -36,6 +40,10 @@ export interface BackupFile {
    * setups hold the fixed options instead; parseBackup turns those into one setup.
    */
   gameMode?: GameModeSettings;
+  /** Battery history (browser only). Restoring merges it into what the browser already has. */
+  battery?: ReturnType<typeof serializeLog>;
+  /** Eco mode settings (browser only; active record is dropped on restore, like Game mode). */
+  eco?: EcoSettings;
 }
 
 export function buildBackup(snap: DeviceSnapshot, sideLights?: SideLights): BackupFile {
@@ -51,6 +59,8 @@ export function buildBackup(snap: DeviceSnapshot, sideLights?: SideLights): Back
     profiles: profileStore.get().profiles,
     effects: effectStore.get(),
     gameMode: gameModeStore.settings(),
+    battery: serializeLog(batteryStore.get().log),
+    eco: ecoStore.settings(),
   };
 }
 
@@ -77,6 +87,12 @@ export function parseBackup(text: string): BackupFile {
     if (!g) throw new Error('Backup game mode settings are damaged');
     b.gameMode = g;
   }
+  if (b.battery !== undefined && !parseBatteryLog(b.battery)) throw new Error('Backup battery history is damaged');
+  if (b.eco !== undefined) {
+    const e = parseEcoSettings(b.eco);
+    if (!e) throw new Error('Backup eco mode settings are damaged');
+    b.eco = e;
+  }
   return b;
 }
 
@@ -91,6 +107,9 @@ export async function restoreBackup(dev: Mk75Device, snap: DeviceSnapshot, b: Ba
   if (b.profiles?.length) profileStore.replaceAll(b.profiles);
   // The restored key map replaces whatever an active game mode changed: keep (or take) the setups, drop the record.
   gameModeStore.restoreSettings(b.gameMode);
+  ecoStore.restoreSettings(b.eco);
+  const history = parseBatteryLog(b.battery);
+  if (history) batteryStore.mergeHistory(history);
   await dev.writeRgbTable(fromHexStr(b.rgbTable));
   // Macro pages first (ids are re-planned deterministically in key order), then the matrix.
   const { matrix, plan } = withMacroCodes(fromHexStr(b.keyMatrix), dev.caps.macros, snap.matrix);

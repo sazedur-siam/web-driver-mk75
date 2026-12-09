@@ -1,7 +1,9 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { connectionLabel } from './protocol/device';
 import { WebHidTransport } from './protocol/transport';
 import {
   BackupTab,
+  BatteryTab,
   ContributeDialog,
   DeviceTab,
   GameModeTab,
@@ -24,8 +26,9 @@ import { usePwa } from './ui/pwa';
 import { loadPresetFromHash } from './ui/presetStore';
 import { SharedPresetBanner } from './ui/SharedPresetBanner';
 import { readSession, useDevice } from './ui/useDevice';
-import { useBattery } from './ui/battery';
+import { useBattery } from './ui/batteryStore';
 import { BatteryIcon } from './ui/BatteryIcon';
+import { ecoStore, useEco, useEcoReaction } from './ui/ecoStore';
 import { GameModeToggle } from './ui/GameModeToggle';
 import { SideNav, TABS, type Tab } from './ui/SideNav';
 
@@ -147,7 +150,9 @@ let resumeTried = false;
 
 export default function App() {
   const api = useDevice();
-  const battery = useBattery(api.dev);
+  const battery = useBattery(api.dev, api.snap?.profile);
+  const eco = useEco();
+  useEcoReaction(api);
   const [tab, setTab] = useState<Tab>(readTab);
   const [testerOnly, setTesterOnly] = useState(false);
   const [guideOpen, setGuideOpen] = useState(() => load(session, GUIDE_KEY) === '1');
@@ -257,12 +262,17 @@ export default function App() {
           {api.dev ? (
             <>
               <span className={`pill ${api.isDemo ? 'demo' : 'ok'}`}>
-                {api.dev.transport.name} · {api.dev.kind === 'wired' ? 'USB' : '2.4G / BT'}
+                {api.dev.transport.name} · {connectionLabel(api.dev.connection).short}
               </span>
               {battery && (
                 <span className="pill" title="Keyboard battery">
                   <BatteryIcon battery={battery} size={1.25} />
                 </span>
+              )}
+              {eco.active && (
+                <button className="pill ok" onClick={() => openTab('Battery')} title="Eco mode is active — click for settings">
+                  Eco
+                </button>
               )}
               <GameModeToggle api={api} onSetup={() => openTab('Game mode')} />
               <button onClick={() => void api.disconnect()} disabled={!!api.busy} title={api.busy ? 'Wait for the current write to finish' : undefined}>
@@ -298,6 +308,20 @@ export default function App() {
         </div>
       )}
       {api.busy && <div className="banner busy">{api.busy}…</div>}
+      {eco.active && eco.banner && (
+        <div className="banner busy">
+          Battery {eco.active.level}%: eco mode is on.{' '}
+          <button className="small" style={{ marginLeft: 8 }} disabled={!!api.busy} onClick={() => void ecoStore.turnOff(api)}>
+            Turn off
+          </button>
+          <button className="small" style={{ marginLeft: 6 }} disabled={!!api.busy} onClick={() => void ecoStore.turnOff(api, { snooze: true })}>
+            Not now
+          </button>
+          <button className="x" onClick={() => ecoStore.dismissBanner()} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
+      )}
       <SharedPresetBanner api={api} />
       {api.error && (
         <div className="banner err" role="alert">
@@ -390,7 +414,8 @@ export default function App() {
                   {tab === 'Key mapping' && <KeymapTab api={api} />}
                   {tab === 'Macros' && <MacrosTab api={api} />}
                   {tab === 'Key tester' && <TesterTab api={api} />}
-                  {tab === 'Device' && <DeviceTab api={api} battery={battery} />}
+                  {tab === 'Device' && <DeviceTab api={api} battery={battery} onOpenBattery={() => openTab('Battery')} />}
+                  {tab === 'Battery' && <BatteryTab api={api} />}
                   {tab === 'Backup & log' && <BackupTab api={api} />}
                 </Suspense>
               </PartBoundary>

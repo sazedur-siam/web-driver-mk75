@@ -31,6 +31,7 @@ export const KeymapTab = part(() => import('./KeymapTab'), 'KeymapTab');
 export const MacrosTab = part(() => import('./MacrosTab'), 'MacrosTab');
 export const TesterTab = part(() => import('./TesterTab'), 'TesterTab');
 export const DeviceTab = part(() => import('./DeviceTab'), 'DeviceTab');
+export const BatteryTab = part(() => import('./BatteryTab'), 'BatteryTab');
 export const BackupTab = part(() => import('./BackupTab'), 'BackupTab');
 export const ReportDialog = part(() => import('./ReportDialog'), 'ReportDialog');
 export const ContributeDialog = part(() => import('./ContributeDialog'), 'ContributeDialog');
