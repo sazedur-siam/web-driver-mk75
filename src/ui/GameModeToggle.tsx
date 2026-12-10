@@ -5,22 +5,24 @@ import { gameModeStore, turnGameModeOff, turnGameModeOn, useGameModeStatus } fro
 import type { DeviceApi } from './useDevice';
 
 export function GameModeToggle({ api, onSetup }: { api: DeviceApi; onSetup: () => void }) {
-  const { status, setup, active, activeName } = useGameModeStatus(api);
+  const { status, setup, active, activeName, blocked } = useGameModeStatus(api);
   const on = status !== 'off';
-  // A record none of whose changes are on the keyboard any more (restored elsewhere, a backup, another browser's
-  // edits) is stale: forget it once the keyboard has been read.
+  // A verified record none of whose changes are on the keyboard any more (restored elsewhere, a backup, another
+  // browser's edits) is stale: forget it once the keyboard has been read. An unverifiable record (foreign
+  // reconnect, reload, legacy record without a binding) is never auto-cleared or written: it is preserved
+  // until the user forgets it explicitly on the Game mode page or imports a backup.
   useEffect(() => {
-    if (active && api.snap && status === 'off' && !api.busy) gameModeStore.clearRecord();
-  }, [active, api.snap, status, api.busy]);
+    if (active && !blocked && api.snap && status === 'off' && !api.busy) gameModeStore.clearRecord();
+  }, [active, blocked, api.snap, status, api.busy]);
   const name = on ? (activeName ?? setup.name) : setup.name;
   return (
     <span className="split">
       <button
         className={on ? 'primary' : ''}
         aria-pressed={on}
-        disabled={!!api.busy || !api.snap}
+        disabled={!!api.busy || !api.snap || blocked}
         onClick={() => void (on ? turnGameModeOff(api) : turnGameModeOn(api))}
-        title={on ? `Game mode is on (${name}). Click to put everything back.` : `Turn on game mode "${name}": ${describeSetup(setup)}`}
+        title={blocked ? 'Review the saved undo record on the Game mode page' : on ? `Game mode is on (${name}). Click to put everything back.` : `Turn on game mode "${name}": ${describeSetup(setup)}`}
       >
         Game mode{on ? ' on' : ''}
       </button>

@@ -3,7 +3,7 @@
  * Lets you try the UI without hardware and backs the unit tests.
  */
 import { MK75_KEYS } from '../device/mk75Layout';
-import { DATA_FRAME_LEN, DATA_HEADER_LEN, PAGE_LEN, PROFILE_LEN, REPORT_CMD, REPORT_DATA, REPORT_STREAM, STREAM_LEN } from './mk75';
+import { CLASSIC_FN_CODE, CLASSIC_FN_SLOT, DATA_FRAME_LEN, DATA_HEADER_LEN, PAGE_LEN, PROFILE_LEN, REPORT_CMD, REPORT_DATA, REPORT_STREAM, STREAM_LEN } from './mk75';
 import { encodeAction } from './keycodes';
 import { CUSTOM_GROUP, LED_MATRIX_LEN, LED_MODES, RGB_TABLE_STRIDE } from './lighting';
 import type { FeatureTransport } from './transport';
@@ -44,6 +44,7 @@ export class MockMk75 implements FeatureTransport {
       const hid = vkToHid(k.vk);
       if (hid !== undefined) v.setUint32(k.index * 4, encodeAction({ kind: 'key', usage: hid, mods: 0 }), true);
     }
+    v.setUint32(CLASSIC_FN_SLOT * 4, CLASSIC_FN_CODE, true);
     // Model an Fn-slot redirect on CapsLock (index 3) to exercise that code path.
     const caps = v.getUint32(3 * 4, true);
     v.setUint32(3 * 4, 0x00000002, true); // redirect -> slot 132 + 0

@@ -212,6 +212,13 @@ describe('game mode planning', () => {
     expect(gameModeStatus(on.record, matrix, profile)).toBe('off');
     expect(gameModeStatus(null, on.matrix, on.profile)).toBe('off');
   });
+
+  it('keeps an undo record for write-only zones when readable settings are unchanged or restored', () => {
+    const { matrix, profile } = fresh();
+    const { record } = planGameModeOn(matrix, profile, setup({ lighting: WASD_LIGHTING }));
+    expect(gameModeStatus({ ...record, keys: [], profile: [] }, matrix, profile)).toBe('on');
+    expect(gameModeStatus(record, matrix, profile)).toBe('partial');
+  });
 });
 
 describe('game mode settings', () => {
