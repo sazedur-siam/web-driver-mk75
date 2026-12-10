@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { toHex } from './profileStore';
 import {
   actionLabel,
   byteLabel,
   describeOffset,
   diffReads,
+  expectedChanged,
   GUIDE,
   hex2,
+  inEditableTarget,
+  isGenericFnReport,
   judgeKey,
   probeResultsFile,
   summarise,
@@ -44,9 +46,7 @@ function downloadResults(file: ReturnType<typeof probeResultsFile>) {
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const SIGNAL_TEXT: Record<ProbeSignal, string> = {
-  bytes: 'detected: a byte changed',
-  hid: 'detected: the keyboard sent a message',
-  key: 'detected: the computer saw the key',
+  bytes: 'detected: the expected setting changed',
   none: 'not detected (you confirmed the press)',
 };
 
@@ -60,22 +60,23 @@ function changesText(reads: ProbeRead[], i: number) {
 
 /**
  * Guided, read-only side-light probe inside "Contribute device data". Each step tells the user which shortcut to
- * press and only moves on when the page detects it: a byte change in any readable block (polled), an input report
- * from the vendor interface, or the key event itself. If nothing is detectable, the user can confirm the press.
+ * press and moves on automatically only when that step's own layout-B field changes. Generic Fn notifications and
+ * bare key events are hints that prompt a confirming read; they never finish a step by themselves (PROTOCOL.md:
+ * every Fn shortcut sends the same generic reports). If the firmware exposes no detectable change, the user
+ * confirms the press and the read is recorded as `none` — still useful data.
  * Stays mounted while the keyboard is unplugged, so the re-plug step can finish after the automatic reconnect.
  */
 export function SideLightProbePanel({ api, reads, setReads }: { api: DeviceApi; reads: ProbeRead[]; setReads: (r: ProbeRead[]) => void }) {
   const dev = api.dev?.readRawBlocks ? api.dev : null;
   /** -1 = not started, GUIDE.length = finished. */
   const [step, setStep] = useState(-1);
-  const [wrongKey, setWrongKey] = useState<string | null>(null);
+  const [wrongKey, setWrongKey] = useState(false);
   const [nudge, setNudge] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [settling, setSettling] = useState(false);
   const readsRef = useRef(reads);
   readsRef.current = reads;
-  const seen = useRef<{ hid: string[]; keys: string[] }>({ hid: [], keys: [] });
   const replugFrom = useRef<unknown>(null);
   /** The connection the test started on, for the results file (the device may be gone when saving). */
   const connection = useRef<{ kind: string; flavour: string; transport: string } | null>(null);
@@ -89,8 +90,7 @@ export function SideLightProbePanel({ api, reads, setReads }: { api: DeviceApi; 
     if (recordedFor.current === step) return;
     recordedFor.current = step;
     const action = step < 0 ? 'baseline' : GUIDE[step].action;
-    const extra = signal ? { signal, hid: [...seen.current.hid], keys: [...seen.current.keys] } : {};
-    setReads([...readsRef.current, { t: Date.now(), action, blocks, ...extra }]);
+    setReads([...readsRef.current, { t: Date.now(), action, blocks, signal }]);
     setStep((s) => s + 1);
   };
 
@@ -123,16 +123,16 @@ export function SideLightProbePanel({ api, reads, setReads }: { api: DeviceApi; 
     const ref = readsRef.current[readsRef.current.length - 1];
     let finished = false;
     let cancelled = false;
-    seen.current = { hid: [], keys: [] };
-    setWrongKey(null);
+    let checking = false;
+    setWrongKey(false);
     setNudge(false);
     setSettling(false);
 
     const same = (a: Record<string, Uint8Array>, b: Record<string, Uint8Array>) => diffReads({ ...ref, blocks: a }, { ...ref, blocks: b }).length === 0;
     /** Read until the keyboard has finished updating its blocks (see SETTLE_MIN_MS). */
-    const settle = async () => {
+    const settle = async (initial: Record<string, Uint8Array>) => {
       const start = Date.now();
-      let prev = await dev.readRawBlocks!();
+      let prev = initial;
       for (;;) {
         await sleep(SETTLE_POLL_MS);
         if (cancelled) return prev;
@@ -143,31 +143,37 @@ export function SideLightProbePanel({ api, reads, setReads }: { api: DeviceApi; 
       }
     };
 
-    const finish = async (signal: ProbeSignal) => {
-      if (finished) return;
-      finished = true;
-      setSettling(true);
+    // Coalesce polling and input hints. A single shortcut can send several reports in quick succession.
+    const checkForChange = async () => {
+      if (finished || cancelled || checking) return;
+      checking = true;
       try {
-        const blocks = await settle();
-        if (!cancelled) record(blocks, signal);
+        const blocks = await dev.readRawBlocks!();
+        if (cancelled) return;
+        setError(null);
+        if (!expectedChanged(cur, ref.blocks, blocks)) return;
+        setSettling(true);
+        const settled = await settle(blocks);
+        if (!cancelled && expectedChanged(cur, ref.blocks, settled)) {
+          finished = true;
+          record(settled, 'bytes');
+        }
       } catch (e) {
-        finished = false;
         if (!cancelled) setError(errText(e));
       } finally {
+        checking = false;
         if (!cancelled) setSettling(false);
       }
     };
 
     const off = dev.onRawInput?.((id, data) => {
-      seen.current.hid.push(hex2(id) + toHex(data));
-      void finish('hid');
+      if (isGenericFnReport(id, data)) void checkForChange();
     });
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || finished) return;
-      seen.current.keys.push(e.code);
-      const verdict = judgeKey(cur, e.code);
-      if (verdict === 'right') void finish('key');
-      else if (verdict === 'wrong') setWrongKey(e.code);
+      if (finished || inEditableTarget(e.composedPath())) return;
+      const verdict = judgeKey(cur, e);
+      if (verdict === 'hint') void checkForChange();
+      else if (verdict === 'wrong') setWrongKey(true);
     };
     window.addEventListener('keydown', onKey, true);
     const nudgeTimer = setTimeout(() => setNudge(true), NUDGE_MS);
@@ -175,14 +181,7 @@ export function SideLightProbePanel({ api, reads, setReads }: { api: DeviceApi; 
     void (async () => {
       while (!finished && !cancelled) {
         await sleep(POLL_MS);
-        if (finished || cancelled) break;
-        try {
-          const blocks = await dev.readRawBlocks!();
-          if (!cancelled) setError(null);
-          if (!same(ref.blocks, blocks)) await finish('bytes');
-        } catch (e) {
-          if (!cancelled) setError(errText(e));
-        }
+        await checkForChange();
       }
     })();
 
@@ -249,7 +248,7 @@ export function SideLightProbePanel({ api, reads, setReads }: { api: DeviceApi; 
               <p className="hint">Waiting for the key press…</p>
               {wrongKey && (
                 <p className="hint warn">
-                  The computer saw <b>{wrongKey}</b>, which isn't this shortcut. {cur.prompt}.
+                  The computer saw a different key. {cur.prompt}.
                 </p>
               )}
               {nudge && (
@@ -315,7 +314,6 @@ export function SideLightProbePanel({ api, reads, setReads }: { api: DeviceApi; 
               <b>{actionLabel(r.action)}</b>
               {r.signal && <span className={r.signal === 'none' ? 'muted' : 'probe-ok'}> · {SIGNAL_TEXT[r.signal]}</span>}
               <div className="mono">{changesText(reads, i + 1)}</div>
-              {!!r.hid?.length && <div className="mono muted">keyboard sent: {r.hid.join(' | ')}</div>}
             </li>
           ))}
         </ol>

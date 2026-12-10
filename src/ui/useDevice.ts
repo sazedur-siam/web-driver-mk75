@@ -11,7 +11,7 @@ export interface LogLine {
   t: number;
   dir: 'out' | 'in' | 'info' | 'error';
   text: string;
-  /** Full packet bytes (hex) for the device-data contribution; the text above shows only 16. */
+  /** Packet bytes (hex) for the device-data contribution, with macro payloads removed. */
   hex?: string;
 }
 
@@ -27,16 +27,23 @@ const fmt = (d: Uint8Array) => {
 };
 
 /**
- * Macro writes can hold typed text (passwords), so logs keep only their 7-byte header:
- * wired report 0x06 op 0x05/0x85, wireless cmd 0x03/0x43.
+ * Strip macro payloads before the shared log reaches either export (contribution file, issue diagnostics).
+ * A macro can hold typed text, so only its header is kept: 7 bytes of a wired report-0x06 frame
+ * (`[op, sub, 0, flag, 0,0,0]`; 8 with the report ID Chrome sometimes prepends), or the 4-byte header of a
+ * wireless macro packet (`[cmd, total, index, (sub<<4)|len]`) — never the 14 payload bytes or the checksum.
  */
-export function logBytes(d: Uint8Array, macro: boolean): Pick<LogLine, 'text' | 'hex'> {
-  const shown = macro ? d.slice(0, 7) : d;
-  return { text: macro ? `${fmt(shown).replace(/ \(\d+ B\)$/, '')} … macro data hidden (${d.length} B)` : fmt(d), hex: toHex(shown) };
+export function logBytes(d: Uint8Array, reportId?: number): Pick<LogLine, 'text' | 'hex'> {
+  let header: number | undefined;
+  if (reportId === undefined) {
+    if (d[0] === 0x03 || d[0] === 0x43) header = 4;
+  } else if (reportId === 0x06) {
+    if ((d[0] & 0x7f) === 0x05) header = 7;
+    else if (d[0] === 0x06 && (d[1] & 0x7f) === 0x05) header = 8;
+  }
+  if (header === undefined || d.length <= header) return { text: fmt(d), hex: toHex(d) };
+  const shown = d.subarray(0, header);
+  return { text: `${fmt(shown).replace(/ \(\d+ B\)$/, '')} … macro data hidden (${d.length} B)`, hex: toHex(shown) };
 }
-const isWiredMacro = (id: number, d: Uint8Array) => id === 0x06 && (d[0] & 0x7f) === 0x05;
-const isWirelessMacro = (d: Uint8Array) => (d[0] & 0xbf) === 0x03;
-
 /**
  * What this browser tab is connected to, kept in sessionStorage so a page refresh can reopen it
  * (WebHID handles don't survive a reload). Cleared only when the user clicks Disconnect.
@@ -94,14 +101,14 @@ export function useDevice() {
 
   const wiredLog = useCallback(
     (dir: 'out' | 'in', id: number, data: Uint8Array) => {
-      const b = logBytes(data, isWiredMacro(id, data));
+      const b = logBytes(data, id);
       push({ dir, text: `#${id.toString(16).padStart(2, '0')} ${b.text}`, hex: `${id.toString(16).padStart(2, '0')}${b.hex}` });
     },
     [push],
   );
   const wirelessLog = useCallback(
     (dir: 'out' | 'in', body: Uint8Array) => {
-      const b = logBytes(body, isWirelessMacro(body));
+      const b = logBytes(body);
       push({ dir, text: `2.4G ${b.text}`, hex: b.hex });
     },
     [push],

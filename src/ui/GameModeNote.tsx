@@ -3,7 +3,15 @@ import { useGameModeStatus } from './gameModeStore';
 import type { DeviceApi } from './useDevice';
 
 export function GameModeProfilesNote({ api }: { api: DeviceApi }) {
-  const { status } = useGameModeStatus(api);
+  const { status, blocked } = useGameModeStatus(api);
+  if (blocked) {
+    return (
+      <p className="banner busy">
+        A saved Game Mode undo record can’t be verified for this connection. Check your keyboard settings before
+        using <b>Update from keyboard</b>.
+      </p>
+    );
+  }
   if (status === 'off') return null;
   return (
     <p className="banner busy">

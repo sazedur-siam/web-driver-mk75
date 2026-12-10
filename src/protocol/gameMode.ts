@@ -320,9 +320,10 @@ export type GameModeStatus = 'on' | 'partial' | 'off';
 export function gameModeStatus(r: GameModeRecord | null, matrix: Uint8Array | undefined, profile: Uint8Array | undefined): GameModeStatus {
   if (!r || !matrix || !profile) return 'off';
   const checks = [...r.keys.map((k) => getKeyCode(matrix, k.index) === k.after), ...r.profile.map((b) => profile[b.at] === b.after)];
-  if (!checks.length) return 'off';
+  if (!checks.length) return r.perKeyWritten ? 'on' : 'off';
   const hits = checks.filter(Boolean).length;
-  return hits === checks.length ? 'on' : hits ? 'partial' : 'off';
+  // Per-key pages cannot be read back. Known changes going away do not prove the zones were restored.
+  return hits === checks.length ? 'on' : hits || r.perKeyWritten ? 'partial' : 'off';
 }
 
 // ---------------------------------------------------------------------------------------------------------------

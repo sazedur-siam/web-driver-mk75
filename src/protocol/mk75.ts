@@ -21,6 +21,14 @@ export const DATA_FRAME_LEN = 0x407; // 1031 bytes, excluding report ID
 export const DATA_HEADER_LEN = 7;
 export const PAGE_LEN = 0x400; // 1024-byte payload pages
 
+// Classic (CDev916KB) boards only: the firmware owns the physical Fn binding, keyinfo-encoded
+// as 0x00000020 at matrix slot 59 (spec_macro_layers.md). No tracked classic hardware capture
+// confirms the word on the wire yet; IC2481 boards (slot 59 = 0x0000000d, issues #29/#31/#35)
+// are routed to Mk75G5Wired by report size and never reach this class. readBlock requires the
+// word to tell a real keymap reply from a blank or stale one before any read-modify-write.
+export const CLASSIC_FN_SLOT = 59;
+export const CLASSIC_FN_CODE = 0x00000020;
+
 export const PROFILE_LEN = 254;
 
 /** Opcodes as observed in OemDrv.exe. Read variants are `op | 0x80`. */
@@ -123,7 +131,15 @@ export class Mk75 implements Mk75Device {
       if (reply[0] === REPORT_DATA && reply[1] === readOp) reply = reply.subarray(1);
       // A short block would be zero-padded and written back on the next save: retry instead.
       if (reply.length < DATA_HEADER_LEN + len) continue;
-      if (!requireEcho || reply[0] === readOp) return reply.slice(DATA_HEADER_LEN, DATA_HEADER_LEN + len);
+      const payload = reply.slice(DATA_HEADER_LEN, DATA_HEADER_LEN + len);
+      if (requireEcho) {
+        if (reply[0] === readOp) return payload;
+      } else if (
+        payload.length >= (CLASSIC_FN_SLOT + 1) * 4 &&
+        new DataView(payload.buffer, payload.byteOffset, payload.byteLength).getUint32(CLASSIC_FN_SLOT * 4, true) === CLASSIC_FN_CODE
+      ) {
+        return payload;
+      }
     }
     throw new ProtocolError(`Device did not answer read 0x${readOp.toString(16)}/0x${sub.toString(16)}`);
   }
