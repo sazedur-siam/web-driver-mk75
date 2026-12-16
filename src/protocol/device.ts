@@ -91,7 +91,7 @@ export interface Mk75Device {
   readonly kind: 'wired' | 'wireless';
   /** USB cable, 2.4 GHz receiver or Bluetooth (kind alone can't tell the last two apart). */
   readonly connection: Connection;
-  readonly transport: { readonly name: string; close(): Promise<void> };
+  readonly transport: { readonly name: string; close(): Promise<void>; owns?(device: HIDDevice): boolean };
   readonly caps: DeviceCaps;
   readonly simulated?: boolean;
   readProfile(): Promise<Uint8Array>;

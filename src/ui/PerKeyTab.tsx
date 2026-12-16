@@ -39,17 +39,20 @@ export function PerKeyTab({ api }: { api: DeviceApi }) {
     savePerKey(prev);
     bump((n) => n + 1);
   };
+  const stepRef = useRef(step);
+  stepRef.current = step;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || tag === 'INPUT' || tag === 'TEXTAREA') return;
       e.preventDefault();
-      if (e.shiftKey) step(redo, undo);
-      else step(undo, redo);
+      if (e.shiftKey) stepRef.current(redo, undo);
+      else stepRef.current(undo, redo);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, []);
 
   if (!snap || !dev) return null;
 

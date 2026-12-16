@@ -18,6 +18,16 @@ export const MK75_FILTERS: HIDDeviceFilter[] = [
   { usagePage: WIRELESS_USAGE.usagePage, usage: WIRELESS_USAGE.usage },
 ];
 
+/** True when a WebHID device matches any MK75 filter (cable, 2.4 GHz receiver, or Bluetooth vendor interface). */
+export function isMk75HidDevice(d: HIDDevice): boolean {
+  return MK75_FILTERS.some(
+    (f) =>
+      (f.vendorId === undefined || f.vendorId === d.vendorId) &&
+      (f.productId === undefined || f.productId === d.productId) &&
+      (f.usagePage === undefined || d.collections.some((c) => c.usagePage === f.usagePage && (f.usage === undefined || c.usage === f.usage))),
+  );
+}
+
 const hasWired = (d: HIDDevice) =>
   d.collections.some((c) => c.usagePage === MK75_USB.usagePage && (c.featureReports ?? []).some((r) => r.reportId === 0x06));
 

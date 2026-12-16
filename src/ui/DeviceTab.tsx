@@ -110,7 +110,7 @@ export function DeviceTab({ api, battery, onOpenBattery }: { api: DeviceApi; bat
                 {dev.transport.name} · {connectionLabel(dev.connection).long}
               </dd>
             </div>
-            {dev.kind === 'wired' && (
+            {(dev.kind === 'wired' || modelId !== null) && (
               <div>
                 <dt>Model check</dt>
                 <dd>{idHex ? `${idHex}${isMk75 ? ' (MK75 ✓)' : ' (unexpected)'}` : 'no answer'}</dd>

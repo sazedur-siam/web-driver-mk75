@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { isMk75HidDevice } from './protocol/connect';
 import { connectionLabel } from './protocol/device';
 import { WebHidTransport } from './protocol/transport';
 import {
@@ -198,13 +199,17 @@ export default function App() {
 
   useEffect(() => {
     if (!supported) return;
-    const onDisconnect = () => {
+    const onDisconnect = (e: HIDConnectionEvent) => {
       const api = apiRef.current;
-      if (api.dev && !api.isDemo) void api.disconnect(true);
+      if (!api.dev || api.isDemo) return;
+      // Ignore unrelated HID devices (mice, headsets, controllers) being unplugged.
+      if (api.dev.transport.owns && !api.dev.transport.owns(e.device)) return;
+      void api.disconnect(true);
     };
     // Plugging an already-allowed MK75 back in reconnects; its interfaces arrive one by one, so wait for all.
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const onConnect = () => {
+    const onConnect = (e: HIDConnectionEvent) => {
+      if (!isMk75HidDevice(e.device)) return;
       clearTimeout(timer);
       timer = setTimeout(() => {
         const api = apiRef.current;

@@ -62,7 +62,7 @@ function restorePaletteTail(buf: Uint8Array) {
 
 /** What the adapter needs from its link: WirelessLink (2.4 GHz / BT) or G5WiredLink (USB, IC2481 boards). */
 export interface LayoutBLink {
-  readonly io: { readonly name: string };
+  readonly io: { readonly name: string; owns?(device: HIDDevice): boolean };
   read(cmd: number, sub: number, len: number, min?: number): Promise<Uint8Array>;
   write(cmd: number, sub: number, data: Uint8Array): Promise<void>;
   /**
@@ -100,7 +100,7 @@ export class Mk75Wireless implements Mk75Device {
   connection: Connection;
   readonly caps: DeviceCaps;
   readonly canStream = true;
-  readonly transport: { name: string; close(): Promise<void> };
+  readonly transport: { name: string; close(): Promise<void>; owns?(device: HIDDevice): boolean };
   readonly simulated: boolean;
 
   private ledView: Uint8Array | null = null;
@@ -136,7 +136,11 @@ export class Mk75Wireless implements Mk75Device {
     this.connection = flavour === 'g5wired' ? 'usb' : 'wireless';
     this.caps = { macros: flavour === 'combo' ? false : 'store', paletteIndex: flavour === 'g5wired', battery: flavour !== 'combo' };
     this.simulated = link.io.name.startsWith('Simulated');
-    this.transport = { name: `${link.io.name}`, close: () => link.close() };
+    this.transport = {
+      name: `${link.io.name}`,
+      close: () => link.close(),
+      owns: link.io.owns ? (d) => link.io.owns!(d) : undefined,
+    };
   }
 
   /** Online query (cmd 0x07). Combo: byte0 = keyboard connected to the receiver. */

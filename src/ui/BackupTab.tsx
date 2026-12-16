@@ -38,6 +38,8 @@ export function BackupTab({ api }: { api: DeviceApi }) {
       setPending(parseBackup(await f.text()));
     } catch (e) {
       api.setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (file.current) file.current.value = '';
     }
   };
 

@@ -394,4 +394,43 @@ describe('Mk75Wireless adapter against the simulator', () => {
     }
     expect(seen.sort((a, b) => a - b)).toEqual(MK75_KEYS.map((k) => k.index).sort((a, b) => a - b));
   });
+
+  it('ignores incoming packets with bad checksums, truncated length, or 0xFF report id', async () => {
+    const subs = new Set<(id: number, body: Uint8Array) => void>();
+    const valid = buildPacket(0x13, 0x4a, 1, 0, 0, Uint8Array.of(77, 0x01));
+    const corrupted = new Uint8Array(valid);
+    corrupted[4] = 99; // flip payload byte without updating checksum
+    const wrongId = buildPacket(0xff, 0x4a, 1, 0, 0, Uint8Array.of(55, 0x01));
+    let attempts = 0;
+    const link = new WirelessLink(
+      {
+        name: 'Noisy test link',
+        async send() {
+          attempts++;
+          setTimeout(() => {
+            if (attempts === 1) {
+              subs.forEach((f) => f(0x13, corrupted));
+              subs.forEach((f) => f(0x13, valid.subarray(0, 10))); // truncated
+              subs.forEach((f) => f(0xff, wrongId)); // invalid report ID
+            } else {
+              subs.forEach((f) => f(0x13, valid));
+            }
+          }, 1);
+        },
+        onInput(cb) {
+          subs.add(cb);
+          return () => subs.delete(cb);
+        },
+        async close() {},
+      },
+      0x13,
+      undefined,
+      { pace: 0, livePace: 0, ackMs: 100, readMs: 60, gapMs: 30 },
+    );
+    const dev = new Mk75Wireless(link, '3632');
+    const bat = await dev.readBattery();
+    expect(bat).toEqual({ level: 77, charging: false, state: 'battery', flags: 0x01 });
+    expect(attempts).toBe(2);
+    expect(link.badChecksums).toBe(3);
+  });
 });

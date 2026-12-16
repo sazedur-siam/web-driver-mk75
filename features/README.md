@@ -14,7 +14,6 @@ Table columns: # · Feature · Group · Priority · Effort · Needs hardware?. E
 
 | # | Feature | Group | Priority | Effort | Needs hardware? |
 |---|---|---|---|---|---|
-| [01](01-connection-and-protocol-reliability.md) | Connection & protocol reliability hardening: device-scoped HID disconnect, wireless checksum validation, safe `run()` lock, UI fixes | Protocol / Reliability | P0 | S | Verify only |
 | [02](02-persistent-live-effects.md) | Keep live effects running across tabs with a global `liveStore` and header Stop pill | Live effects | P0 | M | Verify only |
 | [03](03-complete-backups-and-profiles.md) | Complete backups & profiles: include Fn layer, debounce/knob settings, and per-key colours | Keyboard / Profiles | P1 | M | Verify only |
 | [04](04-readback-perkey-and-macros.md) | Read back per-key colours (`0x86`/`0x42`) and macro store (`0x85`/`0x43`) on Layout B boards | Protocol / Layout B | P1 | M | Yes |

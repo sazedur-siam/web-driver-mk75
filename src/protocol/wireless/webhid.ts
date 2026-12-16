@@ -42,6 +42,10 @@ export class WebHidReportIO implements ReportIO {
     return () => this.dev.removeEventListener('inputreport', h);
   }
 
+  owns(device: HIDDevice): boolean {
+    return this.dev === device;
+  }
+
   async close() {
     if (this.dev.opened) await this.dev.close();
   }

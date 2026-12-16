@@ -220,7 +220,7 @@ export function ProfilesTab({ api }: { api: DeviceApi }) {
         <p className="hint">
           The keyboard stores one setup at a time. Applying a profile writes it into the keyboard, where it stays after you close this tab.
           Blocks that already match aren't rewritten.
-          {dev.kind === 'wireless' && ' Over 2.4 GHz / Bluetooth, macros are skipped (they need the USB cable).'}
+          {!dev.caps.macros && ' Macros are skipped on this receiver type (connect the USB cable or a 0x13 receiver).'}
         </p>
       </section>
     </div>

@@ -17,6 +17,8 @@ export interface FeatureTransport {
   featureSize(reportId: number): number | undefined;
   /** Listen for input reports on the opened vendor interfaces (diagnostics). Returns the unsubscribe function. */
   onInput?(cb: (reportId: number, data: Uint8Array) => void): () => void;
+  /** True if `device` is one of the WebHID handles backing this transport (used to filter disconnect events). */
+  owns?(device: HIDDevice): boolean;
   readonly name: string;
   close(): Promise<void>;
 }
@@ -160,6 +162,10 @@ export class WebHidTransport implements FeatureTransport {
     return () => {
       for (const d of this.devices) d.removeEventListener('inputreport', h);
     };
+  }
+
+  owns(device: HIDDevice): boolean {
+    return this.devices.includes(device);
   }
 
   async close(): Promise<void> {

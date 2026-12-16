@@ -180,7 +180,7 @@ hardware. They are hidden on the live site and only appear when you run it local
 | Key mapping and layouts | ✅ | ✅ |
 | Fn layer remapping | ✅ IC2481 boards (all current MK75s, experimental) | ✅ (experimental) |
 | Macros | ✅ | ✅ (0x13 receivers, the MK75's) |
-| Profiles and presets | ✅ | ✅ (macros skipped) |
+| Profiles and presets | ✅ | ✅ (macros on 0x13 receivers, the MK75's) |
 | Sleep timer | ✅ | ✅ |
 | Debounce, knob mode | ✅ IC2481 boards (all current MK75s) | ✅ |
 | Side lights (mode, colour, brightness, speed) | ✅ IC2481 boards (experimental) | ✅ (experimental) |

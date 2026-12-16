@@ -45,14 +45,14 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class G5WiredLink implements LayoutBLink {
   private queue: Promise<unknown> = Promise.resolve();
-  readonly io: { readonly name: string };
+  readonly io: { readonly name: string; owns?(device: HIDDevice): boolean };
 
   constructor(
     private t: FeatureTransport,
     private log?: Mk75Options['onFrame'],
     private delayMs = 20,
   ) {
-    this.io = { name: t.name };
+    this.io = { name: t.name, owns: t.owns ? (d) => t.owns!(d) : undefined };
   }
 
   /** The firmware handles one transaction at a time. */
