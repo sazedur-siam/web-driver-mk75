@@ -20,11 +20,11 @@ export function GameModeToggle({ api, onSetup }: { api: DeviceApi; onSetup: () =
       <button
         className={on ? 'primary' : ''}
         aria-pressed={on}
-        disabled={!!api.busy || !api.snap || blocked}
-        onClick={() => void (on ? turnGameModeOff(api) : turnGameModeOn(api))}
-        title={blocked ? 'Review the saved undo record on the Game mode page' : on ? `Game mode is on (${name}). Click to put everything back.` : `Turn on game mode "${name}": ${describeSetup(setup)}`}
+        disabled={!!api.busy || (!blocked && !api.snap)}
+        onClick={() => (blocked ? onSetup() : void (on ? turnGameModeOff(api) : turnGameModeOn(api)))}
+        title={blocked ? 'Saved game mode undo record needs review — click to open Game mode' : on ? `Game mode is on (${name}). Click to put everything back.` : `Turn on game mode "${name}": ${describeSetup(setup)}`}
       >
-        Game mode{on ? ' on' : ''}
+        {blocked ? 'Undo saved' : `Game mode${on ? ' on' : ''}`}
       </button>
       <button className={on ? 'primary' : ''} onClick={onSetup} title="Game mode setups" aria-label="Game mode setups">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

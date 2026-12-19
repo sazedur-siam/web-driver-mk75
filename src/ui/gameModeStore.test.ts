@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { P_SLEEP } from '../protocol/byteRecord';
 import { defaultSettings, gameModeStatus, planGameModeOn, WASD_LIGHTING } from '../protocol/gameMode';
 import { Mk75 } from '../protocol/mk75';
 import { MockMk75 } from '../protocol/mock';
@@ -197,4 +198,65 @@ it('backup restore (restoreSettings) is the intentional boundary: record, pendin
   io.profile.set(api.snap!.profile);
   await turnGameModeOn(api);
   expect(gameModeStore.get().active).not.toBeNull();
+});
+
+describe('confirmed recovery after reconnect or reload', () => {
+  it('allows explicitly confirmed undo on the same keyboard after reload while keeping unconfirmed calls blocked', async () => {
+    memStorage();
+    const io = new MockMk75();
+    const dev = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
+    const api = await apiFor(dev);
+    gameModeStore.update({ ...selectedSetup(), neverSleep: true });
+    await turnGameModeOn(api);
+
+    vi.resetModules();
+    const reloaded = await import('./gameModeStore');
+    const devAfterReload = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
+    const apiAfterReload = await apiFor(devAfterReload);
+    expect(reloaded.recoveryBlocked(devAfterReload)).toBe(true);
+    await expect(reloaded.turnGameModeOff(apiAfterReload)).rejects.toThrow(BLOCKED_MSG);
+    await expect(reloaded.turnGameModeOn(apiAfterReload)).rejects.toThrow(BLOCKED_MSG);
+
+    await reloaded.turnGameModeOff(apiAfterReload, { allowUnverified: true });
+    expect(io.matrix).toEqual(api.snap!.matrix);
+    expect(io.profile).toEqual(api.snap!.profile);
+    expect(reloaded.gameModeStore.get().active).toBeNull();
+    expect(reloaded.gameModeStore.get().pending).toBe(false);
+  });
+
+  it('restores only matching bytes when confirming undo for a legacy unbound record', async () => {
+    memStorage();
+    const io = new MockMk75();
+    const dev = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
+    const api = await apiFor(dev);
+    gameModeStore.update({ ...selectedSetup(), neverSleep: true });
+    const plan = planGameModeOn(api.snap!.matrix, api.snap!.profile, selectedSetup());
+    io.matrix.set(plan.matrix);
+    // Simulate a manual sleep change after Game Mode was applied: confirmed undo must keep it.
+    io.profile[P_SLEEP] = 2;
+    gameModeStore.setActive(plan.record, [], 'Basic');
+
+    await expect(turnGameModeOff(api)).rejects.toThrow(BLOCKED_MSG);
+    await turnGameModeOff(api, { allowUnverified: true });
+    expect(io.matrix).toEqual(api.snap!.matrix);
+    expect(io.profile[P_SLEEP]).toBe(2);
+    expect(gameModeStore.get().active).toBeNull();
+  });
+
+  it('keeps unconfirmed calls blocked on a foreign device', async () => {
+    memStorage();
+    const dev1 = new Mk75(new MockMk75(), { readDelayMs: 0, writeDelayMs: 0 });
+    const api1 = await apiFor(dev1);
+    const io2 = new MockMk75();
+    const dev2 = new Mk75(io2, { readDelayMs: 0, writeDelayMs: 0 });
+    const api2 = await apiFor(dev2);
+    const before2 = { matrix: new Uint8Array(io2.matrix), profile: new Uint8Array(io2.profile) };
+
+    await turnGameModeOn(api1);
+    await expect(turnGameModeOff(api2)).rejects.toThrow(BLOCKED_MSG);
+    await expect(turnGameModeOn(api2)).rejects.toThrow(BLOCKED_MSG);
+    expect(io2.matrix).toEqual(before2.matrix);
+    expect(io2.profile).toEqual(before2.profile);
+    await turnGameModeOff(api1);
+  });
 });

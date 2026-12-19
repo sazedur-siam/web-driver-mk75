@@ -9,6 +9,7 @@ import {
   describeSetup,
   GAME_EFFECTS,
   GAME_TEMPLATES,
+  gameModeStatus,
   isGameCode,
   isGameKey,
   keyName,
@@ -32,7 +33,21 @@ export function GameModeTab({ api }: { api: DeviceApi }) {
   const { status, setups, setup, active, activeName, lastResult, pending, blocked } = useGameModeStatus(api);
   const on = status !== 'off';
   const locked = on || !!api.busy;
+  const blockedMatch = blocked && active ? gameModeStatus(active, api.snap?.matrix, api.snap?.profile) : 'off';
   const update = (patch: Partial<GameSetup>) => gameModeStore.update({ ...setup, ...patch });
+  const turnOffUnverified = () => {
+    if (!active) return;
+    const extra = active.perKeyWritten
+      ? "\n\nThis setup also changed Self-define key colours, which can't be read back and may overwrite this keyboard's Self-define colours from this browser's Per-key RGB editor."
+      : '';
+    if (
+      confirm(
+        `Turn game mode off on this keyboard?\n\nThis browser cannot verify this is the same MK75. Only settings that still match what game mode changed will be put back.${extra}`,
+      )
+    ) {
+      void turnGameModeOff(api, { allowUnverified: true });
+    }
+  };
   const forgetRecord = () => {
     if (confirm('Forget the saved game mode undo record? The keyboard will not be changed. Game mode can then be turned on again here.')) gameModeStore.clearRecord();
   };
@@ -69,11 +84,23 @@ export function GameModeTab({ api }: { api: DeviceApi }) {
           ))}
         </div>
         <div className="row">
-          <button className="primary" disabled={!!api.busy || !api.snap || blocked} onClick={() => void (on ? turnGameModeOff(api) : turnGameModeOn(api))}>
-            {on ? 'Turn game mode off' : `Turn on "${setup.name || 'Untitled'}"`}
-          </button>
-          {pending && !blocked && <button disabled={!!api.busy || !api.snap} onClick={() => void turnGameModeOn(api)}>Retry turning on</button>}
-          {blocked && <button disabled={!!api.busy} onClick={forgetRecord}>Forget saved undo record</button>}
+          {blocked ? (
+            <>
+              <button className={blockedMatch !== 'off' ? 'primary' : ''} disabled={!!api.busy || !api.snap} onClick={turnOffUnverified}>
+                Turn game mode off anyway…
+              </button>
+              <button className={blockedMatch === 'off' ? 'primary' : ''} disabled={!!api.busy} onClick={forgetRecord}>
+                Forget saved undo record
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="primary" disabled={!!api.busy || !api.snap} onClick={() => void (on ? turnGameModeOff(api) : turnGameModeOn(api))}>
+                {on ? 'Turn game mode off' : `Turn on "${setup.name || 'Untitled'}"`}
+              </button>
+              {pending && <button disabled={!!api.busy || !api.snap} onClick={() => void turnGameModeOn(api)}>Retry turning on</button>}
+            </>
+          )}
           <select
             value=""
             disabled={locked || setups.length >= MAX_SETUPS}
@@ -97,8 +124,9 @@ export function GameModeTab({ api }: { api: DeviceApi }) {
         </div>
         {blocked && (
           <p className="banner busy">
-            This connection can’t verify which keyboard the saved undo record belongs to. Forget the record to start a
-            new Game Mode session. To restore keyboard settings, import a backup made before Game Mode was turned on.
+            {blockedMatch !== 'off'
+              ? 'This browser can’t be sure this is the same keyboard, though the saved Game mode changes match what’s on it. Turn it off to restore the saved settings, or forget the record.'
+              : 'This browser can’t verify this keyboard, and the saved Game mode changes don’t appear to be on it. Forget the record unless you know it belongs to this keyboard.'}
           </p>
         )}
         {pending && !blocked && <p className="banner busy">Game mode was interrupted. Retry turning it on or turn it off to restore the saved settings.</p>}
@@ -112,7 +140,7 @@ export function GameModeTab({ api }: { api: DeviceApi }) {
         )}
       </section>
 
-      {on && <p className="banner busy">Game mode is on. Turn it off to edit or switch setups.</p>}
+      {on && !pending && <p className="banner busy">Game mode is on. Turn it off to edit or switch setups.</p>}
       <fieldset className="gm-edit" disabled={locked}>
         <section className="card">
           <header className="card-h">

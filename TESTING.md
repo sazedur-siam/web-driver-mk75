@@ -121,8 +121,8 @@ Use a text editor and a keyboard/mouse tester website.
 ## 9a. Game mode
 
 - [ ] **G1** (P0) Cable: **Game mode** on (Win and Caps Lock). Win and Caps Lock do nothing; other keys work; macros still play.
-- [ ] **G2** (P0) Unplug and replug, then reconnect. Win and Caps Lock are still off, and the header shows **Game mode on**.
-- [ ] **G3** (P0) Game mode off. Win and Caps Lock work again; the Key mapping tab shows no other changes.
+- [ ] **G2** (P0) Unplug and replug, then reconnect. Win and Caps Lock are still off; the header shows **Undo saved** and clicking it opens the Game mode page showing the saved undo record matches the keyboard.
+- [ ] **G3** (P0) Confirm **Turn game mode off anyway…**. Win and Caps Lock work again; the Key mapping tab shows no other changes.
 - [ ] **G4** (P1) 2.4G with **Never sleep**: the keyboard stays awake 5 minutes idle; after game mode off it sleeps on its old timer.
 - [ ] **G5** (P1) **Key colours** (Shooter template) on and off, once starting from a normal effect and once from Self-define. The effect (and the Self-define colours) come back.
 - [ ] **G6** (P2) Press Fn + Win while game mode is on. Note anything odd between the firmware lock and the disabled key: ______

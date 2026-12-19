@@ -202,12 +202,12 @@ export function turnGameModeOn(api: ToggleApi) {
 }
 
 /** Turn game mode off: put back what this attachment changed, unless it was changed again since. */
-export function turnGameModeOff(api: ToggleApi) {
+export function turnGameModeOff(api: ToggleApi, opts: { allowUnverified?: boolean } = {}) {
   const { dev, snap } = api;
   const record = state.active;
   if (!dev || !snap || !record) return Promise.resolve(undefined);
   return api.run('Turning game mode off', async () => {
-    if (!canRecover(dev)) throw new Error(BLOCKED_MSG);
+    if (!canRecover(dev) && !opts.allowUnverified) throw new Error(BLOCKED_MSG);
     const matrix = await dev.readKeyMatrix();
     const profile = await dev.readProfile();
     const plan = planGameModeOff(matrix, profile, record);
