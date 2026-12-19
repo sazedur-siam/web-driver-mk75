@@ -79,6 +79,11 @@ export async function applyProfile(dev: Mk75Device, snap: DeviceSnapshot, p: Pro
   const perKeySame = JSON.stringify(loadPerKey()) === JSON.stringify(p.perKey);
   const wasCustom = parseProfile(snap.profile).activeIndex === CUSTOM_MODE_INDEX;
 
+  // Validate the target matrix before mutating browser stores or writing the palette.
+  const target = profileMatrix(p, dev.caps.macros, snap.matrix);
+  const matrix = target.matrix;
+  await dev.checkKeyMatrix?.(matrix);
+
   // Browser-side state first, so key-matrix macro codes are planned from this profile's macros.
   macroStore.replaceAll(structuredClone(p.macros));
   savePerKey(p.perKey);
@@ -91,15 +96,12 @@ export async function applyProfile(dev: Mk75Device, snap: DeviceSnapshot, p: Pro
   }
 
   // 2. Macro pages, then key matrix.
-  const target = profileMatrix(p, dev.caps.macros, snap.matrix);
-  const matrix = target.matrix;
   if (target.plan.pages.length) {
     if (!dev.caps.macros) skipped.push('macros (not supported on this receiver type)');
     else if (eq(matrix, snap.matrix) && macroPagesUnchanged(target.plan.pages)) {
       /* same macros already written from this browser */
     } else {
       step?.('Macros');
-      await dev.checkKeyMatrix?.(matrix);
       await dev.writeMacroPages(target.plan.pages);
       rememberMacroPages(target.plan.pages);
       wrote.push('macros');

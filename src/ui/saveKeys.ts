@@ -38,10 +38,10 @@ export function withMacroCodes(
   matrix: Uint8Array,
   format: DeviceCaps['macros'] = 'slots',
   current: Uint8Array = matrix,
+  macros: ReturnType<typeof macroStore.get> = macroStore.get(),
 ): { matrix: Uint8Array; plan: ReturnType<typeof planMacros> } {
   if (!format) return { matrix: keepDeviceMacros(matrix, current), plan: planMacros(new Map(), [], 'slots') };
-  const s = macroStore.get();
-  const plan = planMacros(assignmentMap(s), s.macros, format);
+  const plan = planMacros(assignmentMap(macros), macros.macros, format);
   let m = matrix;
   for (const [key, code] of plan.codes) m = setKeyCode(m, key, code);
   return { matrix: m, plan };
@@ -54,8 +54,8 @@ export async function saveKeysAndMacros(api: DeviceApi, matrix: Uint8Array) {
   const { dev, snap } = api;
   if (!dev || !snap) return;
   const { matrix: m, plan } = withMacroCodes(matrix, dev.caps.macros, snap.matrix);
+  await dev.checkKeyMatrix?.(m);
   if (plan.pages.length) {
-    await dev.checkKeyMatrix?.(m);
     await dev.writeMacroPages(plan.pages);
     rememberMacroPages(plan.pages);
   }

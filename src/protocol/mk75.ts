@@ -49,6 +49,13 @@ export const LED_MATRIX_PAGES = [0xbc, 0xc0] as const;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+function hasClassicFnCode(data: Uint8Array): boolean {
+  return (
+    data.length >= (CLASSIC_FN_SLOT + 1) * 4 &&
+    new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(CLASSIC_FN_SLOT * 4, true) === CLASSIC_FN_CODE
+  );
+}
+
 export class ProtocolError extends Error {}
 
 export interface Mk75Options {
@@ -138,8 +145,9 @@ export class Mk75 implements Mk75Device {
       if (requireEcho) {
         if (reply[0] === readOp) return payload;
       } else if (
-        payload.length >= (CLASSIC_FN_SLOT + 1) * 4 &&
-        new DataView(payload.buffer, payload.byteOffset, payload.byteLength).getUint32(CLASSIC_FN_SLOT * 4, true) === CLASSIC_FN_CODE
+        reply[0] !== (Op.Profile.op | 0x80) &&
+        reply[0] !== (Op.RgbTable.op | 0x80) &&
+        hasClassicFnCode(payload)
       ) {
         return payload;
       }
@@ -165,11 +173,20 @@ export class Mk75 implements Mk75Device {
     return this.exclusive(() => this.writeBlock(Op.Profile.op, Op.Profile.sub, Op.Profile.flag, data));
   }
 
+  async checkKeyMatrix(data: Uint8Array): Promise<void> {
+    if (data.length !== PAGE_LEN) throw new ProtocolError(`key matrix must be ${PAGE_LEN} bytes`);
+    if (!hasClassicFnCode(data)) {
+      throw new ProtocolError('Key matrix is not compatible with this classic MK75 (missing classic Fn binding at slot 59)');
+    }
+  }
   readKeyMatrix() {
     return this.exclusive(() => this.readBlock(Op.KeyMatrix.op, Op.KeyMatrix.sub, PAGE_LEN, false));
   }
   writeKeyMatrix(data: Uint8Array) {
     if (data.length !== PAGE_LEN) throw new ProtocolError(`key matrix must be ${PAGE_LEN} bytes`);
+    if (!hasClassicFnCode(data)) {
+      throw new ProtocolError('Key matrix is not compatible with this classic MK75 (missing classic Fn binding at slot 59)');
+    }
     return this.exclusive(() => this.writeBlock(Op.KeyMatrix.op, Op.KeyMatrix.sub, Op.KeyMatrix.flag, data));
   }
 

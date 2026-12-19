@@ -101,6 +101,8 @@ export function parseBackup(text: string): BackupFile {
  * profile), then the side lights. Returns the keyboard's state read back and notes for anything skipped.
  */
 export async function restoreBackup(dev: Mk75Device, snap: DeviceSnapshot, b: BackupFile): Promise<{ snap: DeviceSnapshot; notes: string[] }> {
+  const { matrix, plan } = withMacroCodes(fromHexStr(b.keyMatrix), dev.caps.macros, snap.matrix, b.macros ?? macroStore.get());
+  await dev.checkKeyMatrix?.(matrix);
   const notes: string[] = [];
   if (b.macros) macroStore.replaceAll(b.macros);
   if (b.effects?.length) effectStore.replaceAll(b.effects);
@@ -112,9 +114,7 @@ export async function restoreBackup(dev: Mk75Device, snap: DeviceSnapshot, b: Ba
   if (history) batteryStore.mergeHistory(history);
   await dev.writeRgbTable(fromHexStr(b.rgbTable));
   // Macro pages first (ids are re-planned deterministically in key order), then the matrix.
-  const { matrix, plan } = withMacroCodes(fromHexStr(b.keyMatrix), dev.caps.macros, snap.matrix);
   if (plan.pages.length) {
-    await dev.checkKeyMatrix?.(matrix);
     await dev.writeMacroPages(plan.pages);
   }
   await dev.writeKeyMatrix(matrix);

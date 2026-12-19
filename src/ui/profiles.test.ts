@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import issue31 from '../protocol/fixtures/issue31-wireless.json';
 import { MK75_KEYS } from '../device/mk75Layout';
 import { encodeAction, getKeyCode, setKeyCode } from '../protocol/keycodes';
 import { parseProfile, patchProfile } from '../protocol/lighting';
@@ -9,6 +10,7 @@ import { MockWirelessIO } from '../protocol/wireless/mockWireless';
 import { Mk75Wireless } from '../protocol/wireless/mk75Wireless';
 import { applyProfile, captureProfile, readSideLightsFor } from './applyProfile';
 import { macroStore } from './macroStore';
+import { loadPerKey, savePerKey } from './perKeyStore';
 import { validateProfile } from './profileStore';
 import { withMacroCodes } from './saveKeys';
 import type { DeviceSnapshot } from './useDevice';
@@ -136,5 +138,49 @@ describe('profiles', () => {
     expect(getKeyCode(matrix, 9)).toBe(getKeyCode(snap.matrix, 9)); // macro key keeps the keyboard's code
     await dev.writeKeyMatrix(matrix);
     macroStore.replaceAll({ macros: [], assignments: {} });
+  });
+
+  it('rejects cross-family profiles before any device writes or browser store changes', async () => {
+    const mock = new MockMk75();
+    const classicDev = new Mk75(mock, { readDelayMs: 0, writeDelayMs: 0 });
+    const classicSnap = await read(classicDev);
+    const io = new MockWirelessIO();
+    const wlDev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300 }), '3632');
+    const wlSnap = await read(wlDev);
+    const beforePalette = new Uint8Array(io.palette);
+    const beforeLed = new Uint8Array(io.led);
+    const beforeLayer = new Uint8Array(io.layers[0]);
+
+    macroStore.replaceAll({ macros: [{ id: 'keep', name: 'Keep', events: [] }], assignments: {} });
+    savePerKey({ 0: [1, 2, 3] });
+    const savedMacros = structuredClone(macroStore.get());
+    const savedPerKey = structuredClone(loadPerKey());
+
+    const layoutBProfile = {
+      ...captureProfile('Layout B', classicSnap),
+      profile: issue31.snapshot.profile,
+      keyMatrix: issue31.snapshot.keyMatrix,
+      rgbTable: issue31.snapshot.rgbTable,
+      perKey: { 1: [9, 9, 9] as [number, number, number] },
+      macros: { macros: [], assignments: {} },
+    };
+    await expect(applyProfile(classicDev, classicSnap, layoutBProfile)).rejects.toThrow(/slot 59/);
+    expect(mock.writes).toEqual([]);
+    expect(macroStore.get()).toEqual(savedMacros);
+    expect(loadPerKey()).toEqual(savedPerKey);
+
+    const classicProfile = {
+      ...captureProfile('Classic', classicSnap),
+      perKey: { 2: [8, 8, 8] as [number, number, number] },
+      macros: { macros: [], assignments: {} },
+    };
+    await expect(applyProfile(wlDev, wlSnap, classicProfile)).rejects.toThrow();
+    expect(io.palette).toEqual(beforePalette);
+    expect(io.led).toEqual(beforeLed);
+    expect(io.layers[0]).toEqual(beforeLayer);
+    expect(macroStore.get()).toEqual(savedMacros);
+    expect(loadPerKey()).toEqual(savedPerKey);
+    macroStore.replaceAll({ macros: [], assignments: {} });
+    savePerKey({});
   });
 });

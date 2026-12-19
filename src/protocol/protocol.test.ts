@@ -73,7 +73,9 @@ describe('wire format matches vendor driver', () => {
   });
   it('write key matrix = [04 d4 00 40 00 00 00 | 1024]', async () => {
     const t = new Recorder();
-    await new Mk75(t, fast).writeKeyMatrix(new Uint8Array(1024).fill(0xaa));
+    const m = new Uint8Array(1024).fill(0xaa);
+    new DataView(m.buffer).setUint32(CLASSIC_FN_SLOT * 4, CLASSIC_FN_CODE, true);
+    await new Mk75(t, fast).writeKeyMatrix(m);
     expect(hex(t.frames[0].data, 8)).toBe('04 d4 00 40 00 00 00 aa');
     expect(t.frames[0].data.length).toBe(1031);
   });
@@ -142,6 +144,28 @@ describe('wire format matches vendor driver', () => {
     t.receiveFeature = async () => new Uint8Array(100);
     await expect(new Mk75(t, fast).readKeyMatrix()).rejects.toThrow(/read 0x84/);
     expect(t.frames.map((f) => f.id)).toEqual([5, 5, 5]);
+  });
+
+  it('rejects profile or palette opcode echoes on a keymap read even if slot 59 matches', async () => {
+    for (const echo of [0x83, 0x88]) {
+      const t = new Recorder();
+      const body = classicMatrix();
+      t.receiveFeature = async () => frameOf(body, echo);
+      await expect(new Mk75(t, fast).readKeyMatrix()).rejects.toThrow(/read 0x84/);
+      expect(t.frames.map((f) => f.id)).toEqual([5, 5, 5]);
+    }
+  });
+
+  it('checkKeyMatrix and writeKeyMatrix reject blank or layout-B Fn words without sending frames', async () => {
+    for (const word of [0, 0x0000000d]) {
+      const t = new Recorder();
+      const d = new Mk75(t, fast);
+      const bad = classicMatrix();
+      new DataView(bad.buffer).setUint32(CLASSIC_FN_SLOT * 4, word, true);
+      await expect(d.checkKeyMatrix(bad)).rejects.toThrow(/slot 59/);
+      expect(() => d.writeKeyMatrix(bad)).toThrow(/slot 59/);
+      expect(t.frames).toEqual([]);
+    }
   });
 
   it('still requires the opcode echo for profile and palette reads', async () => {

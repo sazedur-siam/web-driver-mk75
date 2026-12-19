@@ -37,6 +37,40 @@ it('logs only input reports on the wireless configuration route', async () => {
   await combo.close();
 });
 
+it('ignores unrelated input reports when matching write acks and read replies', async () => {
+  let emit!: (id: number, data: Uint8Array) => void;
+  let sendCount = 0;
+  let writeSettled = false;
+  const io: ReportIO = {
+    name: 'Simulated wireless HID',
+    async send(_id, body) {
+      sendCount++;
+      if (body[0] === 0x04) {
+        // An unrelated report mimicking a write ack must be ignored until the real 0x13 ack arrives.
+        emit(3, Uint8Array.of(0x04, 1, 0, 0));
+        queueMicrotask(() => {
+          expect(writeSettled).toBe(false);
+          emit(0x13, buildPacket(0x13, 0x04, 1, 0, 0, new Uint8Array(0)));
+        });
+      } else if (body[0] === 0x44) {
+        // An unrelated report mimicking a busy error must not interrupt the read.
+        emit(3, Uint8Array.of(0x44, 0x80, 0, 0));
+        queueMicrotask(() => emit(0x13, buildPacket(0x13, 0x44, 1, 0, 0, Uint8Array.of(0x5a))));
+      }
+    },
+    async close() {},
+    onInput(cb) { emit = cb; return () => {}; },
+  };
+  const link = new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300, gapMs: 50 });
+  await link.write(0x04, 0, Uint8Array.of(1)).then(() => { writeSettled = true; });
+  expect(writeSettled).toBe(true);
+
+  const got = await link.read(0x44, 0, 1);
+  expect(got).toEqual(Uint8Array.of(0x5a));
+  expect(sendCount).toBe(2);
+  await link.close();
+});
+
 // Expected bytes = requests captured by emulating the vendor CDevComboFilm/CDev3632 send routines.
 describe('wireless packets match vendor', () => {
   it('read LED profile request', () => {

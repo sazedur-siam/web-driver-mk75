@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import issue31 from '../protocol/fixtures/issue31-wireless.json';
 import { MockMk75 } from '../protocol/mock';
 import { Mk75 } from '../protocol/mk75';
 import { WirelessLink } from '../protocol/wireless/link';
@@ -150,6 +151,75 @@ describe('backup', () => {
     expect(ecoStore.get().active).toBeNull();
 
     expect(() => parseBackup(JSON.stringify({ ...buildBackup(snap), eco: { v: 1, enabled: 'yes' } }))).toThrow(/eco mode/);
+    ecoStore.restoreSettings(defaultEcoSettings());
+  });
+
+  it('rejects a layout-B backup on classic Mk75 before any writes or store changes', async () => {
+    const mock = new MockMk75();
+    const dev = new Mk75(mock, { readDelayMs: 0, writeDelayMs: 0 });
+    const snap = await read(dev);
+    macroStore.replaceAll({ macros: [{ id: 'keep', name: 'Keep', events: [] }], assignments: {} });
+    gameModeStore.restoreSettings(defaultSettings());
+    gameModeStore.add(GAME_TEMPLATES.find((t) => t.name === 'Shooter')!);
+    ecoStore.restoreSettings(defaultEcoSettings());
+    ecoStore.updateSettings({ enabled: true, threshold: 35, restoreAbove: 45 });
+    const savedMacros = structuredClone(macroStore.get());
+    const savedGameMode = gameModeStore.settings();
+    const savedEco = ecoStore.settings();
+
+    const backup = parseBackup(
+      JSON.stringify({
+        ...buildBackup(snap),
+        profile: issue31.snapshot.profile,
+        keyMatrix: issue31.snapshot.keyMatrix,
+        rgbTable: issue31.snapshot.rgbTable,
+        macros: { macros: [], assignments: {} },
+        gameMode: defaultSettings(),
+        eco: defaultEcoSettings(),
+      }),
+    );
+
+    await expect(restoreBackup(dev, snap, backup)).rejects.toThrow(/slot 59/);
+    expect(mock.writes).toEqual([]);
+    expect(macroStore.get()).toEqual(savedMacros);
+    expect(gameModeStore.settings()).toEqual(savedGameMode);
+    expect(ecoStore.settings()).toEqual(savedEco);
+    expect(await dev.readKeyMatrix()).toEqual(snap.matrix);
+    macroStore.replaceAll({ macros: [], assignments: {} });
+    gameModeStore.restoreSettings(defaultSettings());
+    ecoStore.restoreSettings(defaultEcoSettings());
+  });
+
+  it('rejects a classic backup on Mk75Wireless before palette writes or store changes', async () => {
+    const classicDev = new Mk75(new MockMk75(), { readDelayMs: 0, writeDelayMs: 0 });
+    const classicSnap = await read(classicDev);
+    const { io, dev } = wireless();
+    const wlSnap = await read(dev);
+    const beforePalette = new Uint8Array(io.palette);
+    const beforeLed = new Uint8Array(io.led);
+    const beforeLayer = new Uint8Array(io.layers[0]);
+
+    macroStore.replaceAll({ macros: [{ id: 'keep', name: 'Keep', events: [] }], assignments: {} });
+    ecoStore.restoreSettings(defaultEcoSettings());
+    ecoStore.updateSettings({ enabled: true, threshold: 35, restoreAbove: 45 });
+    const savedMacros = structuredClone(macroStore.get());
+    const savedEco = ecoStore.settings();
+
+    const backup = parseBackup(
+      JSON.stringify({
+        ...buildBackup(classicSnap),
+        macros: { macros: [], assignments: {} },
+        eco: defaultEcoSettings(),
+      }),
+    );
+
+    await expect(restoreBackup(dev, wlSnap, backup)).rejects.toThrow();
+    expect(io.palette).toEqual(beforePalette);
+    expect(io.led).toEqual(beforeLed);
+    expect(io.layers[0]).toEqual(beforeLayer);
+    expect(macroStore.get()).toEqual(savedMacros);
+    expect(ecoStore.settings()).toEqual(savedEco);
+    macroStore.replaceAll({ macros: [], assignments: {} });
     ecoStore.restoreSettings(defaultEcoSettings());
   });
 });
