@@ -30,17 +30,33 @@ export function EcoCard({ api }: { api: DeviceApi }) {
   const gmActive = useGameModeStatus(api).status !== 'off';
   const { settings, active } = eco;
   const busy = !!api.busy;
+  const blocked = ecoStore.recoveryBlocked(api.dev);
+
+  const restoreUnverified = () => {
+    if (
+      confirm(
+        'Restore the saved Eco mode settings on this keyboard?\n\nThis browser cannot verify this is the same MK75. Only settings that still match what Eco mode changed will be put back.',
+      )
+    ) {
+      void ecoStore.turnOff(api, { allowUnverified: true });
+    }
+  };
+  const forgetRecord = () => {
+    if (confirm('Forget the saved Eco mode undo record? The keyboard will not be changed.')) ecoStore.clearRecord();
+  };
 
   const sinceTime = active ? new Date(active.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
-  const statusText = active
-    ? active.deferred
-      ? `On since ${sinceTime} (${active.level}%) · waiting for Game mode to turn off`
-      : `On since ${sinceTime} (triggered at ${active.level}%)`
-    : eco.snoozedUntilCharge
-      ? 'Snoozed until the next charge'
-      : settings.enabled
-        ? 'Standing by (wireless)'
-        : 'Off';
+  const statusText = blocked
+    ? 'Undo record saved'
+    : active
+      ? active.deferred
+        ? `On since ${sinceTime} (${active.level}%) · waiting for Game mode to turn off`
+        : `On since ${sinceTime} (triggered at ${active.level}%)`
+      : eco.snoozedUntilCharge
+        ? 'Snoozed until the next charge'
+        : settings.enabled
+          ? 'Standing by (wireless)'
+          : 'Off';
 
   const restoreChoices: number[] = [];
   for (let v = settings.threshold + 5; v <= 95; v += 5) restoreChoices.push(v);
@@ -164,8 +180,17 @@ export function EcoCard({ api }: { api: DeviceApi }) {
         {describeEcoSettings(settings)}
       </p>
       <div className="actions" style={{ marginTop: 10 }}>
-        {active ? (
-          <button disabled={busy} onClick={() => void ecoStore.turnOff(api)}>
+        {blocked ? (
+          <>
+            <button className="primary" disabled={busy || !api.snap} onClick={restoreUnverified}>
+              Restore anyway…
+            </button>
+            <button disabled={busy} onClick={forgetRecord}>
+              Forget saved Eco record
+            </button>
+          </>
+        ) : active ? (
+          <button disabled={busy || !api.snap} onClick={() => void ecoStore.turnOff(api)}>
             Turn off now
           </button>
         ) : (
@@ -177,6 +202,12 @@ export function EcoCard({ api }: { api: DeviceApi }) {
           </button>
         )}
       </div>
+      {blocked && (
+        <p className="banner busy" style={{ marginTop: 10 }}>
+          This connection can’t verify which keyboard the saved Eco mode record belongs to. Restore anyway to put back
+          settings that still match what Eco mode changed, or forget the record without changing the keyboard.
+        </p>
+      )}
       {eco.lastNotes && eco.lastNotes.length > 0 && (
         <ul className="muted small" style={{ margin: '8px 0 0', paddingLeft: 18 }}>
           {eco.lastNotes.map((n, i) => (

@@ -4,7 +4,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { onCable } from '../protocol/batteryStats';
-import type { BatteryReading } from '../protocol/device';
+import type { BatteryReading, Mk75Device } from '../protocol/device';
 import {
   defaultEcoSettings,
   ecoDecision,
@@ -21,6 +21,8 @@ import { useGameModeStatus } from './gameModeStore';
 import type { DeviceApi } from './useDevice';
 
 const KEY = 'mk75.eco';
+
+export const ECO_BLOCKED_MSG = 'The saved Eco mode undo record cannot be verified for this connection. Review it on the Battery page.';
 
 export interface EcoStoreState {
   settings: EcoSettings;
@@ -72,7 +74,12 @@ export function createEcoStore(deps: EcoDeps = browserDeps()) {
   }
 
   let state = load();
+  /** In-memory attachment that wrote `state.active` (WebHID exposes no per-unit serial). */
+  let recoveryDev: Mk75Device | undefined;
   const subs = new Set<() => void>();
+
+  const canRecover = (dev: Mk75Device | null | undefined): boolean => !!dev && !!state.active && recoveryDev === dev;
+  const recoveryBlocked = (dev: Mk75Device | null | undefined): boolean => !!state.active && !canRecover(dev);
 
   function persist(next: EcoStoreState) {
     state = next;
@@ -98,6 +105,7 @@ export function createEcoStore(deps: EcoDeps = browserDeps()) {
     const deferProfile = !!opts.gameModeOn && (s.backlight.kind !== 'keep' || s.sleepCode !== null);
     const label = opts.manual ? 'Turning eco mode on' : 'Battery low: turning eco mode on';
     await api.run(label, async () => {
+      if (recoveryBlocked(dev)) throw new Error(ECO_BLOCKED_MSG);
       const notes: string[] = [];
       let nextProfile = snap.profile;
       let profileChanges: EcoRecord['profile'] = [];
@@ -142,6 +150,7 @@ export function createEcoStore(deps: EcoDeps = browserDeps()) {
         sideLights: sideChanges,
         deferred: deferProfile,
       };
+      recoveryDev = dev;
       persist({ ...state, active: record, banner: !opts.manual, lastNotes: notes });
       api.push({ dir: 'info', text: `Eco mode on (battery ${level}%)` });
       if (!opts.manual) deps.notifier(`MK75 battery ${level}%: eco mode on`, 'Power-saving settings applied until charged.');
@@ -151,7 +160,7 @@ export function createEcoStore(deps: EcoDeps = browserDeps()) {
   async function applyDeferred(api: DeviceApi): Promise<void> {
     const { dev, snap } = api;
     const record = state.active;
-    if (!dev || !snap || !record || !record.deferred) return;
+    if (!dev || !snap || !record || !record.deferred || !canRecover(dev)) return;
     await api.run('Applying deferred eco mode settings', async () => {
       const currentProfile = await dev.readProfile();
       const plan = planEcoProfileOn(currentProfile, state.settings);
@@ -168,18 +177,20 @@ export function createEcoStore(deps: EcoDeps = browserDeps()) {
     });
   }
 
-  async function turnOff(api: DeviceApi, opts: { snooze?: boolean } = {}): Promise<void> {
+  async function turnOff(api: DeviceApi, opts: { snooze?: boolean; allowUnverified?: boolean } = {}): Promise<void> {
     const { dev, snap } = api;
     const record = state.active;
     if (!dev || !snap || !record) return;
     await api.run('Turning eco mode off', async () => {
-      const currentProfile = await dev.readProfile();
+      if (!canRecover(dev) && !opts.allowUnverified) throw new Error(ECO_BLOCKED_MSG);
+      const currentProfile = record.profile.length ? await dev.readProfile() : snap.profile;
       const curSide = record.sideLights.length && dev.readSideLights ? await dev.readSideLights() : null;
       const plan = planEcoOff(currentProfile, curSide, record);
       const profileChanged = plan.profile.some((b, i) => b !== currentProfile[i]);
       if (profileChanged) await dev.writeProfile(plan.profile);
       if (Object.keys(plan.sideLights).length && dev.writeSideLights) await dev.writeSideLights(plan.sideLights);
       api.setSnap({ ...snap, profile: profileChanged ? plan.profile : currentProfile });
+      recoveryDev = undefined;
       persist({
         ...state,
         active: null,
@@ -216,6 +227,7 @@ export function createEcoStore(deps: EcoDeps = browserDeps()) {
     },
     /** Backup restore replaces the keyboard blocks: adopt the backup's settings (if any) and drop any active record. */
     restoreSettings(settings: EcoSettings | undefined) {
+      recoveryDev = undefined;
       persist({
         settings: settings ?? state.settings,
         active: null,
@@ -223,15 +235,22 @@ export function createEcoStore(deps: EcoDeps = browserDeps()) {
         banner: false,
       });
     },
+    canRecover,
+    recoveryBlocked,
+    clearRecord() {
+      recoveryDev = undefined;
+      persist({ ...state, active: null, banner: false, lastNotes: undefined });
+    },
     turnOn,
     turnOff,
     applyDeferred,
     /** Check the latest battery reading and Game mode state; performs at most one transition when idle. */
     async react(api: DeviceApi, reading: BatteryReading | null, gameModeOn: boolean): Promise<void> {
-      if (reading && onCable(reading) && state.snoozedUntilCharge) {
+      if (recoveryBlocked(api.dev)) return;
+      if (!api.dev || !api.snap || api.busy || !reading) return;
+      if (onCable(reading) && state.snoozedUntilCharge) {
         persist({ ...state, snoozedUntilCharge: false });
       }
-      if (!api.dev || !api.snap || api.busy || !reading) return;
       const action = ecoDecision(
         state.settings,
         { active: state.active, snoozedUntilCharge: state.snoozedUntilCharge },

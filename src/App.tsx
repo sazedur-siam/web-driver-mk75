@@ -152,6 +152,7 @@ export default function App() {
   const api = useDevice();
   const battery = useBattery(api.dev, api.snap?.profile);
   const eco = useEco();
+  const ecoBlocked = ecoStore.recoveryBlocked(api.dev);
   useEcoReaction(api);
   const [tab, setTab] = useState<Tab>(readTab);
   const [testerOnly, setTesterOnly] = useState(false);
@@ -270,8 +271,12 @@ export default function App() {
                 </span>
               )}
               {eco.active && (
-                <button className="pill ok" onClick={() => openTab('Battery')} title="Eco mode is active — click for settings">
-                  Eco
+                <button
+                  className={ecoBlocked ? 'pill' : 'pill ok'}
+                  onClick={() => openTab('Battery')}
+                  title={ecoBlocked ? 'Saved Eco mode undo record needs review — click for Battery settings' : 'Eco mode is active — click for settings'}
+                >
+                  {ecoBlocked ? 'Eco saved' : 'Eco'}
                 </button>
               )}
               <GameModeToggle api={api} onSetup={() => openTab('Game mode')} />
@@ -308,7 +313,7 @@ export default function App() {
         </div>
       )}
       {api.busy && <div className="banner busy">{api.busy}…</div>}
-      {eco.active && eco.banner && (
+      {eco.active && eco.banner && !ecoBlocked && (
         <div className="banner busy">
           Battery {eco.active.level}%: eco mode is on.{' '}
           <button className="small" style={{ marginLeft: 8 }} disabled={!!api.busy} onClick={() => void ecoStore.turnOff(api)}>
