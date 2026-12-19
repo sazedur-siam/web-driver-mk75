@@ -174,25 +174,34 @@ export function turnGameModeOn(api: ToggleApi) {
     const plan = planGameModeOn(matrix, profile, frozen);
     const keysChanged = plan.record.keys.length > 0;
     const profileChanged = plan.record.profile.length > 0;
-    // During recovery the setup is locked. Its original before-values also cover writes with a lost acknowledgement.
-    let record = retry ?? { ...plan.record, perKeyWritten: false };
+    // During recovery the setup is locked. Its original before-values also cover writes with a lost acknowledgement,
+    // while unattempted groups stay empty until right before their own write.
+    let record = retry ?? { since: plan.record.since, keys: [], profile: [], perKeyWritten: false };
     if (retry && (
-      plan.record.keys.some((k) => !record.keys.some((saved) => saved.index === k.index && saved.before === k.before && saved.after === k.after)) ||
-      plan.record.profile.some((b) => !record.profile.some((saved) => saved.at === b.at && saved.before === b.before && saved.after === b.after))
+      (record.keys.length > 0 && plan.record.keys.some((k) => !record.keys.some((saved) => saved.index === k.index && saved.before === k.before && saved.after === k.after))) ||
+      (record.profile.length > 0 && plan.record.profile.some((b) => !record.profile.some((saved) => saved.at === b.at && saved.before === b.before && saved.after === b.after)))
     )) throw new Error('The keyboard changed since the interrupted write. Turn game mode off before retrying.');
     if (!retry && !keysChanged && !profileChanged && !plan.record.perKeyWritten) {
       set({ ...state, lastResult: plan.skipped.length ? plan.skipped : [`Nothing to change: "${frozen.name}" has no rules yet.`] });
       return;
     }
-    gameModeStore.setActive(record, plan.skipped, frozen.name, true, binding);
-    // Vendor order: key matrix → per-key pages → profile.
-    if (keysChanged) await dev.writeKeyMatrix(plan.matrix);
+    // Vendor order: key matrix → per-key pages → profile. Persist each group right before its write
+    // so a lost ack still has undo data, while an unattempted group is never recorded.
+    if (keysChanged) {
+      if (!record.keys.length) record = { ...record, keys: plan.record.keys };
+      gameModeStore.setActive(record, plan.skipped, frozen.name, true, binding);
+      await dev.writeKeyMatrix(plan.matrix);
+    }
     if (frozen.lighting.kind === 'zones') {
       record = { ...record, perKeyWritten: true };
       gameModeStore.setActive(record, plan.skipped, frozen.name, true, binding);
       await dev.writeLedMatrix(buildLedMatrix(zoneColours(frozen.lighting)));
     }
-    if (profileChanged) await dev.writeProfile(plan.profile);
+    if (profileChanged) {
+      if (!record.profile.length) record = { ...record, profile: plan.record.profile };
+      gameModeStore.setActive(record, plan.skipped, frozen.name, true, binding);
+      await dev.writeProfile(plan.profile);
+    }
     const back = keysChanged ? await dev.readKeyMatrix() : matrix;
     api.setSnap({ ...snap, matrix: back, profile: profileChanged ? plan.profile : profile });
     gameModeStore.setActive(record, plan.skipped, frozen.name, false, binding);

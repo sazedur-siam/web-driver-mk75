@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { defaultSettings, gameModeStatus, planGameModeOn, WASD_LIGHTING } from '../protocol/gameMode';
+import { P_SLEEP } from '../protocol/byteRecord';
+import { defaultSettings, GAME_KEYS, gameModeStatus, planGameModeOn, WASD_LIGHTING } from '../protocol/gameMode';
+import { setKeyCode } from '../protocol/keycodes';
 import { Mk75 } from '../protocol/mk75';
 import { MockMk75 } from '../protocol/mock';
 import { BLOCKED_MSG, canRecover, gameModeStore, recoveryBlocked, selectedSetup, turnGameModeOff, turnGameModeOn } from './gameModeStore';
@@ -45,10 +47,17 @@ it.each(['matrix acknowledgement', 'LED page', 'readback'] as const)('retains un
   const saved = JSON.parse(storage.get('mk75.gamemode')!);
   expect(saved.pending).toBe(true);
   expect(saved.active.keys.length).toBeGreaterThan(0);
+  if (failure === 'readback') expect(saved.active.profile.length).toBeGreaterThan(0);
+  else expect(saved.active.profile).toEqual([]);
   expect(canRecover(dev)).toBe(true);
   expect(io.matrix).not.toEqual(snap.matrix);
   await turnGameModeOn(api);
-  expect(gameModeStore.get().active).toEqual(saved.active);
+  if (failure === 'readback') {
+    expect(gameModeStore.get().active).toEqual(saved.active);
+  } else {
+    expect(gameModeStore.get().active?.keys).toEqual(saved.active.keys);
+    expect(gameModeStore.get().active?.profile.length).toBeGreaterThan(0);
+  }
   expect(gameModeStore.get().pending).toBe(false);
   await turnGameModeOff(api);
   expect(io.matrix).toEqual(snap.matrix);
@@ -163,12 +172,14 @@ it('retry keeps the frozen interrupted setup and original before-values across a
   await expect(attempt).rejects.toThrow('interrupted');
   const saved = gameModeStore.get().active;
   expect(saved).not.toBeNull();
+  expect(saved!.profile).toEqual([]);
   expect(gameModeStore.get().pending).toBe(true);
   expect(gameModeStore.get().activeName).toBe('FrozenSetup');
 
   // Starting and retrying keep the original setup despite switching during the first read.
   await turnGameModeOn(api);
-  expect(gameModeStore.get().active).toEqual(saved);
+  expect(gameModeStore.get().active?.keys).toEqual(saved!.keys);
+  expect(gameModeStore.get().active?.profile.length).toBeGreaterThan(0);
   expect(gameModeStore.get().activeName).toBe('FrozenSetup');
   expect(gameModeStore.get().pending).toBe(false);
 
@@ -197,4 +208,87 @@ it('backup restore (restoreSettings) is the intentional boundary: record, pendin
   io.profile.set(api.snap!.profile);
   await turnGameModeOn(api);
   expect(gameModeStore.get().active).not.toBeNull();
+});
+
+it('does not overwrite a manual sleep change after an interrupted keymap write', async () => {
+  memStorage();
+  const io = new MockMk75();
+  const dev = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
+  const api = await apiFor(dev);
+  gameModeStore.update({ ...selectedSetup(), neverSleep: true });
+  const write = dev.writeKeyMatrix.bind(dev);
+  vi.spyOn(dev, 'writeKeyMatrix').mockImplementationOnce(async (matrix) => {
+    await write(matrix);
+    throw new Error('interrupted');
+  });
+  await expect(turnGameModeOn(api)).rejects.toThrow('interrupted');
+  expect(gameModeStore.get().active?.profile).toEqual([]);
+
+  io.profile[P_SLEEP] = 0xff;
+  await turnGameModeOff(api);
+  expect(io.matrix).toEqual(api.snap!.matrix);
+  expect(io.profile[P_SLEEP]).toBe(0xff);
+});
+
+it('records the current sleep value when retrying after an interrupted keymap write', async () => {
+  memStorage();
+  const io = new MockMk75();
+  const dev = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
+  const api = await apiFor(dev);
+  gameModeStore.update({ ...selectedSetup(), neverSleep: true });
+  const write = dev.writeKeyMatrix.bind(dev);
+  vi.spyOn(dev, 'writeKeyMatrix').mockImplementationOnce(async (matrix) => {
+    await write(matrix);
+    throw new Error('interrupted');
+  });
+  await expect(turnGameModeOn(api)).rejects.toThrow('interrupted');
+
+  io.profile[P_SLEEP] = 2;
+  await turnGameModeOn(api);
+  expect(io.profile[P_SLEEP]).toBe(0xff);
+  await turnGameModeOff(api);
+  expect(io.matrix).toEqual(api.snap!.matrix);
+  expect(io.profile[P_SLEEP]).toBe(2);
+});
+
+it('rejects retry when a targeted key changed after an interrupted keymap write', async () => {
+  memStorage();
+  const io = new MockMk75();
+  const dev = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
+  const api = await apiFor(dev);
+  const write = dev.writeKeyMatrix.bind(dev);
+  vi.spyOn(dev, 'writeKeyMatrix').mockImplementationOnce(async (matrix) => {
+    await write(matrix);
+    throw new Error('interrupted');
+  });
+  await expect(turnGameModeOn(api)).rejects.toThrow('interrupted');
+  const saved = gameModeStore.get().active;
+
+  io.matrix.set(setKeyCode(io.matrix, GAME_KEYS.caps!, 0x29000000));
+  const writesBefore = io.writes.length;
+  await expect(turnGameModeOn(api)).rejects.toThrow(/keyboard changed since the interrupted write/);
+  expect(io.writes.length).toBe(writesBefore);
+  expect(gameModeStore.get().active).toEqual(saved);
+});
+
+it('rejects retry when sleep changed after an interrupted profile write', async () => {
+  memStorage();
+  const io = new MockMk75();
+  const dev = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
+  const api = await apiFor(dev);
+  gameModeStore.update({ ...selectedSetup(), neverSleep: true });
+  const write = dev.writeProfile.bind(dev);
+  vi.spyOn(dev, 'writeProfile').mockImplementationOnce(async (profile) => {
+    await write(profile);
+    throw new Error('interrupted');
+  });
+  await expect(turnGameModeOn(api)).rejects.toThrow('interrupted');
+  const saved = gameModeStore.get().active;
+  expect(saved?.profile.length).toBeGreaterThan(0);
+
+  io.profile[P_SLEEP] = 2;
+  const writesBefore = io.writes.length;
+  await expect(turnGameModeOn(api)).rejects.toThrow(/keyboard changed since the interrupted write/);
+  expect(io.writes.length).toBe(writesBefore);
+  expect(gameModeStore.get().active).toEqual(saved);
 });
