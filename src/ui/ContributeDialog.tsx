@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { buildContribution, DATA_DOC_URL, dataIssueUrl, downloadContribution } from './contribute';
 import type { ProbeRead } from './sideLightProbe';
 import { SideLightProbePanel } from './SideLightProbePanel';
-import type { DeviceApi } from './useDevice';
+import { useDeviceLog, type DeviceApi } from './useDevice';
 
 const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
 const PREVIEW_CHARS = 20_000;
 
 /** "Contribute device data": consent → download one JSON file → attach it to a pre-filled GitHub issue. */
 export function ContributeDialog({ api, onClose }: { api: DeviceApi; onClose: () => void }) {
+  const log = useDeviceLog();
   const [hid, setHid] = useState<HIDDevice[]>([]);
   const [note, setNote] = useState('');
   const [agreed, setAgreed] = useState(false);
@@ -24,8 +25,8 @@ export function ContributeDialog({ api, onClose }: { api: DeviceApi; onClose: ()
 
   const data = useMemo(
     () =>
-      api.dev ? buildContribution({ version, userAgent: navigator.userAgent, dev: api.dev, modelId: api.modelId, snap: api.snap, hid, log: api.log, note, probe }) : null,
-    [api.dev, api.modelId, api.snap, api.log, hid, note, probe],
+      api.dev ? buildContribution({ version, userAgent: navigator.userAgent, dev: api.dev, modelId: api.modelId, snap: api.snap, hid, log, note, probe }) : null,
+    [api.dev, api.modelId, api.snap, log, hid, note, probe],
   );
   const json = useMemo(() => (data ? JSON.stringify(data, null, 2) : ''), [data]);
 

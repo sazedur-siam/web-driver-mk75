@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { diagnosticsText, issueUrl, ISSUES_URL } from './report';
 import { connectionLabel } from '../protocol/device';
-import type { DeviceApi } from './useDevice';
+import { useDeviceLog, type DeviceApi } from './useDevice';
 
 const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
 
 /** "Report an Issue": short form → pre-filled GitHub issue (screenshots are pasted on GitHub). */
 export function ReportDialog({ api, onClose }: { api: DeviceApi; onClose: () => void }) {
+  const log = useDeviceLog();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [steps, setSteps] = useState('');
@@ -29,9 +30,9 @@ export function ReportDialog({ api, onClose }: { api: DeviceApi; onClose: () => 
         connection: api.dev ? `${api.dev.transport.name} · ${connectionLabel(api.dev.connection).long}${api.dev.simulated ? ' (simulator)' : ''}` : null,
         modelId: api.modelId ? [...api.modelId].map((b) => b.toString(16).padStart(2, '0')).join(' ') : null,
         theme: document.documentElement.dataset.theme ?? null,
-        log: api.log.slice(-50).map((l) => `${new Date(l.t).toLocaleTimeString()} ${l.dir === 'out' ? '→' : l.dir === 'in' ? '←' : '•'} ${l.text}`),
+        log: log.slice(-50).map((l) => `${new Date(l.t).toLocaleTimeString()} ${l.dir === 'out' ? '→' : l.dir === 'in' ? '←' : '•'} ${l.text}`),
       }),
-    [api.dev, api.modelId, api.log],
+    [api.dev, api.modelId, log],
   );
 
   const submit = () => {

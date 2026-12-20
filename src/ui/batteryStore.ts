@@ -236,10 +236,14 @@ export function useBatteryState(): BatteryState {
   return useSyncExternalStore(batteryStore.subscribe, batteryStore.get);
 }
 
+export function useBatteryReading(): BatteryReading | null {
+  return useSyncExternalStore(batteryStore.subscribe, () => batteryStore.get().current);
+}
+
 /** Polls the keyboard battery while `dev` is connected; returns the latest reading. `profile` = the lighting profile as last read. */
 export function useBattery(dev: Mk75Device | null, profile?: Uint8Array): BatteryReading | null {
   const profileRef = useRef(profile);
   profileRef.current = profile;
   useEffect(() => batteryStore.start(dev, () => profileRef.current), [dev]);
-  return useBatteryState().current;
+  return useBatteryReading();
 }

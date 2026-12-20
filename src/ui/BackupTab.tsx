@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import type { SideLights } from '../protocol/device';
 import { buildBackup, parseBackup, restoreBackup, type BackupFile } from './backup';
-import type { DeviceApi } from './useDevice';
+import { useDeviceLog, type DeviceApi } from './useDevice';
 
 const toHex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 
 export function BackupTab({ api }: { api: DeviceApi }) {
-  const { snap, dev, log } = api;
+  const { snap, dev } = api;
+  const log = useDeviceLog();
   const file = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<BackupFile | null>(null);
 

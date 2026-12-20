@@ -16,7 +16,7 @@ import {
   type EcoRecord,
   type EcoSettings,
 } from '../protocol/eco';
-import { useBatteryState } from './batteryStore';
+import { useBatteryReading } from './batteryStore';
 import { useGameModeStatus } from './gameModeStore';
 import type { DeviceApi } from './useDevice';
 
@@ -251,12 +251,25 @@ export function useEco(): EcoStoreState {
   return useSyncExternalStore(ecoStore.subscribe, ecoStore.get);
 }
 
+export function useEcoActive(): EcoRecord | null {
+  return useSyncExternalStore(ecoStore.subscribe, () => ecoStore.get().active);
+}
+
+export function useEcoBanner(): boolean {
+  return useSyncExternalStore(ecoStore.subscribe, () => ecoStore.get().banner);
+}
+
 /** Mounted once in App: watches battery readings and Game mode so Eco mode turns on and off automatically. */
 export function useEcoReaction(api: DeviceApi) {
-  const battery = useBatteryState().current;
+  const battery = useBatteryReading();
   const gmActive = useGameModeStatus(api).status !== 'off';
   const eco = useEco();
   useEffect(() => {
     void ecoStore.react(api, battery, gmActive);
   }, [api, battery, gmActive, eco.settings, eco.active, eco.snoozedUntilCharge]);
+}
+
+export function EcoReactor({ api }: { api: DeviceApi }) {
+  useEcoReaction(api);
+  return null;
 }

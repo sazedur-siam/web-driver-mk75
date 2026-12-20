@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { MK75_KEYS } from '../device/mk75Layout';
 import { MK75_FILTERS, openMk75, requestMk75 } from '../protocol/connect';
 import { connectionLabel, type Mk75Device } from '../protocol/device';
@@ -68,18 +68,45 @@ function writeSession(v: SessionKind | null) {
   }
 }
 
+export const deviceLogStore = (() => {
+  let entries: LogLine[] = [];
+  const subs = new Set<() => void>();
+  const emit = () => {
+    subs.forEach((f) => f());
+  };
+  return {
+    get: (): LogLine[] => entries,
+    subscribe(fn: () => void): () => void {
+      subs.add(fn);
+      return () => {
+        subs.delete(fn);
+      };
+    },
+    push(l: Omit<LogLine, 't'>): void {
+      entries = [...entries.slice(-400), { ...l, t: Date.now() }];
+      emit();
+    },
+    clear(): void {
+      if (entries.length === 0) return;
+      entries = [];
+      emit();
+    },
+  };
+})();
+
+export function useDeviceLog(): LogLine[] {
+  return useSyncExternalStore(deviceLogStore.subscribe, deviceLogStore.get);
+}
+
 export function useDevice() {
   const [dev, setDev] = useState<Mk75Device | null>(null);
   const [modelId, setModelId] = useState<Uint8Array | null>(null);
   const [snap, setSnap] = useState<DeviceSnapshot | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [log, setLog] = useState<LogLine[]>([]);
-  const logRef = useRef<LogLine[]>([]);
 
   const push = useCallback((l: Omit<LogLine, 't'>) => {
-    logRef.current = [...logRef.current.slice(-400), { ...l, t: Date.now() }];
-    setLog(logRef.current);
+    deviceLogStore.push(l);
   }, []);
 
   const run = useCallback(
@@ -209,7 +236,30 @@ export function useDevice() {
     [dev, run],
   );
 
-  return { dev, modelId, snap, setSnap, busy, error, setError, log, push, run, connect, connectDemo, reconnect, grantedDevices, disconnect, refresh, isDemo: !!dev?.simulated };
+  return useMemo(
+    () => ({
+      dev,
+      modelId,
+      snap,
+      setSnap,
+      busy,
+      error,
+      setError,
+      get log() {
+        return deviceLogStore.get();
+      },
+      push,
+      run,
+      connect,
+      connectDemo,
+      reconnect,
+      grantedDevices,
+      disconnect,
+      refresh,
+      isDemo: !!dev?.simulated,
+    }),
+    [dev, modelId, snap, busy, error, push, run, connect, connectDemo, reconnect, grantedDevices, disconnect, refresh],
+  );
 }
 
 export type DeviceApi = ReturnType<typeof useDevice>;
