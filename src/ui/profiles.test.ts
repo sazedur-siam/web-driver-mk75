@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MK75_KEYS } from '../device/mk75Layout';
 import { encodeAction, getKeyCode, setKeyCode } from '../protocol/keycodes';
 import { parseProfile, patchProfile } from '../protocol/lighting';
@@ -44,6 +44,35 @@ describe('profiles', () => {
     const again = await applyProfile(dev, res.snap, work);
     expect(again.wrote).toEqual([]);
     expect(mock.writes.length).toBe(before);
+  });
+
+  it('reads back only the blocks that were actually written', async () => {
+    macroStore.replaceAll({ macros: [], assignments: {} });
+    const dev = new Mk75(new MockMk75(), { readDelayMs: 0, writeDelayMs: 0 });
+    const snap = await read(dev);
+    const work = captureProfile('Work', snap);
+
+    const readProfile = vi.spyOn(dev, 'readProfile');
+    const readKeyMatrix = vi.spyOn(dev, 'readKeyMatrix');
+    const readRgbTable = vi.spyOn(dev, 'readRgbTable');
+
+    const same = await applyProfile(dev, snap, work);
+    expect(same.wrote).toEqual([]);
+    expect(readProfile).not.toHaveBeenCalled();
+    expect(readKeyMatrix).not.toHaveBeenCalled();
+    expect(readRgbTable).not.toHaveBeenCalled();
+
+    const st = parseProfile(snap.profile);
+    st.activeIndex = 1;
+    const lightingOnly = captureProfile('Respire', { ...snap, profile: patchProfile(snap.profile, st) });
+    const res = await applyProfile(dev, snap, lightingOnly);
+    expect(res.wrote).toEqual(['lighting']);
+    expect(readProfile).toHaveBeenCalledTimes(1);
+    expect(readKeyMatrix).not.toHaveBeenCalled();
+    expect(readRgbTable).not.toHaveBeenCalled();
+    expect(parseProfile(res.snap.profile).activeIndex).toBe(1);
+    expect(res.snap.matrix).toBe(snap.matrix);
+    expect(res.snap.rgbTable).toBe(snap.rgbTable);
   });
 
   it('skips macros over wireless but applies the rest', async () => {

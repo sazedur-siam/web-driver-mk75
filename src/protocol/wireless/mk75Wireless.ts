@@ -162,8 +162,7 @@ export class Mk75Wireless implements Mk75Device {
     );
   }
 
-  async readProfile(): Promise<Uint8Array> {
-    const raw = await this.readLedRaw();
+  private decodeProfile(raw: Uint8Array): Uint8Array {
     const p = new Uint8Array(PROFILE_LEN);
     p[0x04] = raw[0x09];
     p[0x05] = raw[0x0a];
@@ -176,6 +175,11 @@ export class Mk75Wireless implements Mk75Device {
       p[0x16 + 2 * i] = this.colour(b & 0x0f);
       p[0x17 + 2 * i] = (b & 0xf0) | bright;
     }
+    return p;
+  }
+
+  async readProfile(): Promise<Uint8Array> {
+    const p = this.decodeProfile(await this.readLedRaw());
     this.ledView = p;
     return new Uint8Array(p);
   }
@@ -193,7 +197,7 @@ export class Mk75Wireless implements Mk75Device {
   private async writeProfileNow(p: Uint8Array): Promise<void> {
     // Vendor: read the live block first, patch, write back.
     const raw = await this.readLedRaw();
-    const prev = this.ledView ?? (await this.readProfile());
+    const prev = this.ledView ?? this.decodeProfile(raw);
     const changed = (o: number) => p[o] !== prev[o];
     raw[0x09] = p[0x04];
     raw[0x0a] = p[0x05];
@@ -216,6 +220,11 @@ export class Mk75Wireless implements Mk75Device {
   // ---------------------------------------------------------------- settings outside the wired profile
   onRawInput(cb: (reportId: number, data: Uint8Array) => void): (() => void) | null {
     return this.link.onUnsolicited?.(cb) ?? null;
+  }
+
+  /** Raw 128-byte layout-B `led` block, unchanged, without touching adapter caches. Waits for any write in progress. */
+  readLedBlock(): Promise<Uint8Array> {
+    return this.exclusive(async () => new Uint8Array(await this.readLedRaw()));
   }
 
   /** All readable blocks, unchanged, without touching the adapter's caches. Waits for any write in progress. */

@@ -404,6 +404,56 @@ describe('Mk75Wireless adapter against the simulator', () => {
     expect([...(await dev.checkModel())!]).toEqual([3, 0, 0, 0, 0, 0xc6]);
   });
 
+  it('checkModel reuses the palette cached by readRgbTable (single 0x49 read)', async () => {
+    const io = new MockWirelessIO();
+    const outCmds: number[] = [];
+    const dev = new Mk75Wireless(
+      new WirelessLink(io, 0x15, (dir, body) => { if (dir === 'out') outCmds.push(body[0]); }, fast),
+      'combo',
+    );
+    await dev.readRgbTable();
+    expect([...(await dev.checkModel())!]).toEqual([3, 0, 0, 0, 0, 0xc6]);
+    expect(outCmds.filter((c) => c === 0x49)).toHaveLength(1);
+  });
+
+  it('cold writeProfile issues only one 0x44 LED read before writing', async () => {
+    const io = new MockWirelessIO();
+    const outCmds: number[] = [];
+    const dev = new Mk75Wireless(
+      new WirelessLink(io, 0x15, (dir, body) => { if (dir === 'out') outCmds.push(body[0]); }, fast),
+      'combo',
+    );
+    const p = new Uint8Array(254);
+    p[0x05] = 2;
+    p[0x11] = 4;
+    await dev.writeProfile(p);
+    expect(outCmds.filter((c) => c === 0x44)).toHaveLength(1);
+    expect(io.led[0x0a]).toBe(2);
+    expect(io.led[0x18]).toBe(4);
+  });
+
+  it('readLedBlock returns a copy of the 128-byte LED block without touching caches or reading palette/keymaps', async () => {
+    const io = new MockWirelessIO();
+    const outCmds: number[] = [];
+    const dev = new Mk75Wireless(
+      new WirelessLink(io, 0x13, (dir, body) => { if (dir === 'out') outCmds.push(body[0]); }, fast),
+      '3632',
+    );
+    const led = await dev.readLedBlock();
+    expect(led).toHaveLength(128);
+    expect(led).toEqual(io.led);
+    expect(outCmds).toEqual([0x44]); // no 0x49 palette or 0x41 keymap reads
+    led[0x0a] = 0x99;
+    expect(io.led[0x0a]).not.toBe(0x99); // copy, not shared
+    // Cache untouched: a later change on the device is still seen by a cold writeProfile().
+    io.led[0x18] = 20;
+    const p = new Uint8Array(254);
+    p[0x05] = io.led[0x0a];
+    p[0x11] = 4;
+    await dev.writeProfile(p);
+    expect(io.led[0x18]).toBe(4);
+  });
+
   it('live frames are colour groups within 200 bytes', async () => {
     const { io, dev } = make();
     const rgb = new Uint8Array(378);

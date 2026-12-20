@@ -134,7 +134,11 @@ export async function applyProfile(dev: Mk75Device, snap: DeviceSnapshot, p: Pro
   }
 
   step?.('Reading back');
-  const back: DeviceSnapshot = { profile: await dev.readProfile(), matrix: await dev.readKeyMatrix(), rgbTable: await dev.readRgbTable() };
+  const back: DeviceSnapshot = {
+    profile: wrote.includes('lighting') ? await dev.readProfile() : snap.profile,
+    matrix: wrote.includes('key mapping') ? await dev.readKeyMatrix() : snap.matrix,
+    rgbTable: wrote.includes('palette') ? await dev.readRgbTable() : snap.rgbTable,
+  };
   return { snap: back, wrote, skipped };
 }
 

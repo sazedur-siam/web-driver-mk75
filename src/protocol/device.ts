@@ -123,6 +123,8 @@ export interface Mk75Device {
    * knob ...), `palette`, `keymap 0`..`keymap 3`. Read-only, for diagnostics such as the side-light probe.
    */
   readRawBlocks?(): Promise<Record<string, Uint8Array>>;
+  /** Read only the raw 128-byte layout-B `led` block without touching adapter caches. */
+  readLedBlock?(): Promise<Uint8Array>;
   /**
    * Input reports the keyboard sends unasked on its vendor interface (diagnostics). Returns the unsubscribe
    * function, or null where the connection can't tell them apart from protocol replies (2.4 GHz, Bluetooth).

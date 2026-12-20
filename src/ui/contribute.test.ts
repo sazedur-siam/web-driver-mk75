@@ -5,7 +5,7 @@ import { G5_FRAME_LEN } from '../protocol/g5Wired';
 import { buildContribution, dataIssueUrl } from './contribute';
 import { toHex } from './profileStore';
 import { probeForFile, probeResultsFile, type ProbeRead } from './sideLightProbe';
-import { logBytes, type LogLine } from './useDevice';
+import { logBytes, wiredLogHex, type LogLine } from './useDevice';
 
 describe('contribute device data', () => {
   it('hides macro payloads in the log but keeps full bytes otherwise', () => {
@@ -54,6 +54,27 @@ describe('contribute device data', () => {
     // Non-macro reports are never truncated.
     expect(logBytes(Uint8Array.of(6, 0x84, 0), 6).hex).toBe('068400');
     expect(logBytes(Uint8Array.of(3, 0, 1, 9), 6).hex).toBe('03000109');
+  });
+
+  it('wiredLogHex avoids doubling the 06 prefix on Chrome-prepended macro frames', () => {
+    const prefixedWrite = new Uint8Array(G5_FRAME_LEN + 1).fill(0x42);
+    prefixedWrite.set([0x06, 0x05, 0, 0, 2, 0, 0x00, 0x02]);
+    const bw = logBytes(prefixedWrite, 6);
+    expect(wiredLogHex(6, prefixedWrite, bw.hex!)).toBe('0605000002000002');
+
+    const prefixedEcho = new Uint8Array(G5_FRAME_LEN + 1).fill(0x42);
+    prefixedEcho.set([0x06, 0x85, 0, 0, 2, 0, 0x00, 0x02]);
+    const be = logBytes(prefixedEcho, 6);
+    expect(wiredLogHex(6, prefixedEcho, be.hex!)).toBe('0685000002000002');
+
+    const unprefixed = new Uint8Array(G5_FRAME_LEN).fill(0x42);
+    unprefixed.set([0x05, 0, 0, 1, 0, 0x00, 0x02]);
+    const bu = logBytes(unprefixed, 6);
+    expect(wiredLogHex(6, unprefixed, bu.hex!)).toBe('0605000001000002');
+
+    const nonMacro = Uint8Array.of(0x84, 0, 0);
+    const bn = logBytes(nonMacro, 6);
+    expect(wiredLogHex(6, nonMacro, bn.hex!)).toBe('06840000');
   });
 
   it('keeps macro payloads out of the whole exported JSON, probe included', () => {

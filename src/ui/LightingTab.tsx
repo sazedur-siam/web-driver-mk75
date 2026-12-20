@@ -40,9 +40,10 @@ export function LightingTab({ api }: { api: DeviceApi }) {
   const apply = () =>
     api.run('Saving lighting', async () => {
       const custom = state.activeIndex === CUSTOM_MODE_INDEX;
+      const paletteChanged = !custom && JSON.stringify(pal) !== JSON.stringify(initialPal);
       // Vendor order: RGB table (only when not in Self-define), then profile.
       let rgbTable = snap.rgbTable;
-      if (!custom && JSON.stringify(pal) !== JSON.stringify(initialPal)) {
+      if (paletteChanged) {
         rgbTable = patchRgbTable(snap.rgbTable, pal);
         await dev.writeRgbTable(rgbTable);
       }
@@ -50,7 +51,7 @@ export function LightingTab({ api }: { api: DeviceApi }) {
       await dev.writeProfile(profile);
       // Read back to confirm what the firmware stored.
       const back = await dev.readProfile();
-      api.setSnap({ ...snap, profile: back, rgbTable: custom ? snap.rgbTable : await dev.readRgbTable() });
+      api.setSnap({ ...snap, profile: back, rgbTable: paletteChanged ? await dev.readRgbTable() : snap.rgbTable });
       api.push({ dir: 'info', text: `Lighting saved: ${LED_MODES[state.activeIndex].name}` });
     });
 

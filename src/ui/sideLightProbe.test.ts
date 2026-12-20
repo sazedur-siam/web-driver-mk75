@@ -187,4 +187,17 @@ describe('side-light probe', () => {
     io.asleepReads = Infinity;
     await expect(dev.readRawBlocks()).rejects.toThrow(/asleep/);
   });
+
+  it('readLedBlock matches readRawBlocks().led without reading palette or keymap layers', async () => {
+    const io = new MockWirelessIO();
+    const outCmds: number[] = [];
+    const dev = new Mk75Wireless(
+      new WirelessLink(io, 0x13, (dir, body) => { if (dir === 'out') outCmds.push(body[0]); }, fast),
+      '3632',
+    );
+    const led = await dev.readLedBlock();
+    expect(outCmds).toEqual([0x44]);
+    const all = await dev.readRawBlocks();
+    expect(led).toEqual(all.led);
+  });
 });

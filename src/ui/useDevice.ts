@@ -45,6 +45,12 @@ export function logBytes(d: Uint8Array, reportId?: number): Pick<LogLine, 'text'
   const shown = d.subarray(0, header);
   return { text: `${fmt(shown).replace(/ \(\d+ B\)$/, '')} … macro data hidden (${d.length} B)`, hex: toHex(shown) };
 }
+
+/** Prefix a wired frame's hex with its report ID unless Chrome already prepended 0x06 on a macro frame. */
+export function wiredLogHex(id: number, data: Uint8Array, hex: string): string {
+  if (id === 0x06 && data[0] === 0x06 && (data[1] & 0x7f) === 0x05) return hex;
+  return `${id.toString(16).padStart(2, '0')}${hex}`;
+}
 /**
  * What this browser tab is connected to, kept in sessionStorage so a page refresh can reopen it
  * (WebHID handles don't survive a reload). Cleared only when the user clicks Disconnect.
@@ -103,7 +109,7 @@ export function useDevice() {
   const wiredLog = useCallback(
     (dir: 'out' | 'in', id: number, data: Uint8Array) => {
       const b = logBytes(data, id);
-      push({ dir, text: `#${id.toString(16).padStart(2, '0')} ${b.text}`, hex: `${id.toString(16).padStart(2, '0')}${b.hex}` });
+      push({ dir, text: `#${id.toString(16).padStart(2, '0')} ${b.text}`, hex: wiredLogHex(id, data, b.hex ?? '') });
     },
     [push],
   );
@@ -118,12 +124,12 @@ export function useDevice() {
   const attach = useCallback(
     async (d: Mk75Device, session: SessionKind) => {
       push({ dir: 'info', text: `Connected: ${d.transport.name} (${connectionLabel(d.connection).long})` });
-      const id = await d.checkModel();
-      setModelId(id);
-      if (id && !(id[0] === 0x03 && id[5] === 0xc6)) push({ dir: 'error', text: 'Model id differs from the MK75 (03 00 00 00 00 C6)' });
       const profile = await d.readProfile();
       const matrix = await d.readKeyMatrix();
       const rgbTable = await d.readRgbTable();
+      const id = await d.checkModel();
+      setModelId(id);
+      if (id && !(id[0] === 0x03 && id[5] === 0xc6)) push({ dir: 'error', text: 'Model id differs from the MK75 (03 00 00 00 00 C6)' });
       setDev(d);
       setSnap({ profile, matrix, rgbTable });
       writeSession(session);

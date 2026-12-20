@@ -37,6 +37,8 @@ right after a hint). The keyboard's generic Fn notifications and a key event the
 hints to re-read — every Fn shortcut sends the same generic notifications, and a bare key does not prove Fn was
 held — so other changes do not count. If the computer sees a different key, the page says so and waits. If the
 firmware exposes no detectable change for a step, after 8 seconds the page offers **I pressed it, nothing was
+detected**. On IC2481 boards, side-light brightness (**Fn + Right Alt**) and speed (**Fn + Right Ctrl**) are
+deferred in firmware until the next mode or colour change, so those steps will wait for **I pressed it, nothing was
 detected**. That outcome is useful data too. Save the file and attach it as usual.
 
 ## What it never contains

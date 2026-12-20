@@ -148,12 +148,15 @@ export function SideLightProbePanel({ api, reads, setReads }: { api: DeviceApi; 
       if (finished || cancelled || checking) return;
       checking = true;
       try {
-        const blocks = await dev.readRawBlocks!();
+        const ledOnly = cur.expect?.block === 'led' && !!dev.readLedBlock;
+        const blocks: Record<string, Uint8Array> = ledOnly ? { led: await dev.readLedBlock!() } : await dev.readRawBlocks!();
         if (cancelled) return;
         setError(null);
         if (!expectedChanged(cur, ref.blocks, blocks)) return;
         setSettling(true);
-        const settled = await settle(blocks);
+        const initial = ledOnly ? await dev.readRawBlocks!() : blocks;
+        if (cancelled) return;
+        const settled = await settle(initial);
         if (!cancelled && expectedChanged(cur, ref.blocks, settled)) {
           finished = true;
           record(settled, 'bytes');
@@ -172,8 +175,10 @@ export function SideLightProbePanel({ api, reads, setReads }: { api: DeviceApi; 
     const onKey = (e: KeyboardEvent) => {
       if (finished || inEditableTarget(e.composedPath())) return;
       const verdict = judgeKey(cur, e);
-      if (verdict === 'hint') void checkForChange();
-      else if (verdict === 'wrong') setWrongKey(true);
+      if (verdict === 'hint') {
+        setWrongKey(false);
+        void checkForChange();
+      } else if (verdict === 'wrong') setWrongKey(true);
     };
     window.addEventListener('keydown', onKey, true);
     const nudgeTimer = setTimeout(() => setNudge(true), NUDGE_MS);
