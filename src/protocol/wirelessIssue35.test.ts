@@ -50,7 +50,7 @@ class Replay implements ReportIO {
     const k = key(p.cmd, p.sub);
     const n = this.used.get(k) ?? 0;
     this.used.set(k, n + 1);
-    for (const pkt of rounds.get(k)?.[n] ?? []) setTimeout(() => this.subs.forEach((f) => f(REPORT_ID, pkt)), 0);
+    for (const pkt of rounds.get(k)?.[n] ?? []) queueMicrotask(() => this.subs.forEach((f) => f(REPORT_ID, pkt)));
   }
   onInput(cb: (id: number, body: Uint8Array) => void) {
     this.subs.add(cb);
@@ -59,8 +59,8 @@ class Replay implements ReportIO {
   async close() {}
 }
 
-const fast = { pace: 0, livePace: 0, ackMs: 300, readMs: 300, gapMs: 50 };
-const make = () => new Mk75Wireless(new WirelessLink(new Replay(), REPORT_ID, undefined, fast), '3632');
+const fast = { pace: 0, livePace: 0, ackMs: 40, readMs: 40, gapMs: 10, retryMs: 0 };
+const make = () => new Mk75Wireless(new WirelessLink(new Replay(), REPORT_ID, undefined, fast), '3632', undefined, 0);
 
 describe('issue #35: Bluetooth replay', () => {
   it('is the Bluetooth enumeration of the keyboard: 3554:FA07', () => {

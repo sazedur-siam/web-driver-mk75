@@ -6,6 +6,7 @@ import type { FeatureTransport } from './transport';
 import { PALETTE_TAIL } from './wireless/mockWireless';
 
 const hx = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join(' ');
+const fast = { readDelayMs: 0, writeDelayMs: 0 };
 
 // Factory LED block read from a real 258A:010C (issue #4).
 const FACTORY_LED = Uint8Array.from(
@@ -61,14 +62,14 @@ class FakeG5 implements FeatureTransport {
 describe('CDevG5KB wired frames match OemDrv.exe', () => {
   it('model check reads 82/1, 6 bytes', async () => {
     const t = new FakeG5();
-    const dev = new Mk75G5Wired(t);
+    const dev = new Mk75G5Wired(t, fast);
     expect(hx((await dev.checkModel())!)).toBe('03 00 00 00 00 c6');
     expect(hx(t.sent[0].subarray(0, 8))).toBe('82 01 00 01 00 06 00 00');
   });
 
   it('battery reads 87/2, 2 bytes: percent and charging flag', async () => {
     const t = new FakeG5();
-    const dev = new Mk75G5Wired(t);
+    const dev = new Mk75G5Wired(t, fast);
     expect(await dev.readBattery()).toEqual({ level: 87, charging: true, state: 'charging', flags: 0x10 });
     expect(hx(t.sent[0].subarray(0, 7))).toBe('87 02 00 01 00 02 00');
     t.blocks.set('7/2', Uint8Array.of(100, 0x11));
@@ -77,7 +78,7 @@ describe('CDevG5KB wired frames match OemDrv.exe', () => {
 
   it('LED read, matrix write and live frame headers', async () => {
     const t = new FakeG5();
-    const dev = new Mk75G5Wired(t);
+    const dev = new Mk75G5Wired(t, fast);
     await dev.readProfile();
     expect(hx(t.sent[0].subarray(0, 7))).toBe('84 00 00 01 00 80 00');
     const m = await dev.readKeyMatrix();
@@ -112,7 +113,7 @@ describe('CDevG5KB wired frames match OemDrv.exe', () => {
 describe('Mk75G5Wired macros', () => {
   it('writes the store as one numbered transfer on op 05 and binds the key as 03 mode 01 id', async () => {
     const t = new FakeG5();
-    const dev = new Mk75G5Wired(t);
+    const dev = new Mk75G5Wired(t, fast);
     const big = { id: 'b', name: 'Big', events: Array.from({ length: 140 }, (_, i) => ({ usage: 4, down: i % 2 === 0, delay: 5 })) };
     const plan = planMacros(new Map([[9, { macroId: 'b', mode: 1 as const }]]), [big], 'store');
     expect(plan.pages.map((p) => p.sub)).toEqual([0, 1]); // 4 + 7 + 560 bytes → 2 blocks
@@ -128,7 +129,7 @@ describe('Mk75G5Wired macros', () => {
 
 describe('Mk75G5Wired profile', () => {
   it('is a wired device with palette colours and the layout-B macro store', () => {
-    const dev = new Mk75G5Wired(new FakeG5());
+    const dev = new Mk75G5Wired(new FakeG5(), fast);
     expect(dev.kind).toBe('wired');
     expect(dev.connection).toBe('usb');
     expect(dev.caps).toEqual({ macros: 'store', paletteIndex: true, battery: true });
@@ -137,7 +138,7 @@ describe('Mk75G5Wired profile', () => {
 
   it('keeps palette colour indexes 0..6 both ways', async () => {
     const t = new FakeG5();
-    const dev = new Mk75G5Wired(t);
+    const dev = new Mk75G5Wired(t, fast);
     const p = await dev.readProfile();
     expect(p[0x05]).toBe(0x0c); // active effect
     expect(p[0x16 + 2 * 11]).toBe(6); // raw 0x51 = 0x26: speed 2, colour 6
@@ -156,7 +157,7 @@ describe('Mk75G5Wired profile', () => {
     const pal = new Uint8Array(0x200);
     pal.set(PALETTE_TAIL, 483);
     t.blocks.set('10/0', pal);
-    const dev = new Mk75G5Wired(t);
+    const dev = new Mk75G5Wired(t, fast);
     const table = await dev.readRgbTable();
     table[0x15] = 9;
     await dev.writeRgbTable(table);

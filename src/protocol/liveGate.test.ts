@@ -64,7 +64,7 @@ describe('LiveGate', () => {
 
 describe('devices skip unchanged live frames', () => {
   it('cable (CDev916KB): one report for repeats, again after the keep-alive and after a config write', async () => {
-    const mock = new MockMk75();
+    const mock = new MockMk75(0);
     const dev = new Mk75(mock, { readDelayMs: 0, writeDelayMs: 0 });
     const c = clock();
     dev.liveGate.now = c.now;
@@ -82,8 +82,13 @@ describe('devices skip unchanged live frames', () => {
   });
 
   it('2.4 GHz: gates on the encoded groups, and resets after a config write', async () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x15, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300 }), 'combo');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(
+      new WirelessLink(io, 0x15, undefined, { pace: 0, livePace: 0, ackMs: 30, readMs: 30, gapMs: 10, retryMs: 0 }),
+      'combo',
+      undefined,
+      0,
+    );
     dev.setLiveLeds(MK75_KEYS.map((k) => k.index));
     dev.liveGate.now = clock().now;
     const rgb = new Uint8Array(STREAM_LEN);
@@ -114,7 +119,7 @@ describe('devices skip unchanged live frames', () => {
       },
       async close() {},
     };
-    const dev = new Mk75G5Wired(t);
+    const dev = new Mk75G5Wired(t, { readDelayMs: 0, writeDelayMs: 0 });
     dev.liveGate.now = clock().now;
     expect(await dev.sendLiveFrame(frame(3))).toBe(true);
     expect(await dev.sendLiveFrame(frame(3))).toBe(false);

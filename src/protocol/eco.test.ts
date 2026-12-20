@@ -144,8 +144,13 @@ describe('planEcoOff & LIFO stacking with Game mode', () => {
   });
 
   it('stacks cleanly with Game mode on the 2.4 GHz simulator: eco on -> game on -> game off -> eco off', async () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300 }), '3632');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(
+      new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 30, readMs: 30, gapMs: 10, retryMs: 0 }),
+      '3632',
+      undefined,
+      0,
+    );
     const origLed = new Uint8Array(io.led);
     const s = enabled({ backlight: { kind: 'dim', level: 1 }, sideLights: { kind: 'off' }, sleepCode: 2 });
 

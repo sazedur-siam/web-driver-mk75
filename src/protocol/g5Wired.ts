@@ -41,7 +41,7 @@ export const G5_OPS: LayoutBOps = {
   setColors: 0x06,
 };
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
 
 export class G5WiredLink implements LayoutBLink {
   private queue: Promise<unknown> = Promise.resolve();
@@ -51,6 +51,7 @@ export class G5WiredLink implements LayoutBLink {
     private t: FeatureTransport,
     private log?: Mk75Options['onFrame'],
     private delayMs = 20,
+    private setLedDelayMs = delayMs > 0 ? 130 : 0,
   ) {
     this.io = { name: t.name };
   }
@@ -77,7 +78,7 @@ export class G5WiredLink implements LayoutBLink {
         return;
       } catch (e) {
         err = e;
-        await sleep(70);
+        await sleep(this.delayMs > 0 ? 70 : 0);
       }
     }
     throw new Error(`sendFeature(0x06) failed: ${String(err)}`);
@@ -90,12 +91,12 @@ export class G5WiredLink implements LayoutBLink {
         const part = data.subarray(i * CHUNK, (i + 1) * CHUNK);
         const f = this.frame(cmd, sub, total, i, part.length);
         f.set(part, HEADER);
-        await sleep(cmd === OP_LIVE ? 7 : this.delayMs);
+        await sleep(cmd === OP_LIVE ? (this.delayMs > 0 ? 7 : 0) : this.delayMs);
         await this.send(f);
       }
       // On one IC2481 board an immediate palette read after a profile write
       // stopped the lighting; waiting here keeps later queued reads behind it.
-      if (cmd === G5_OPS.setLed) await sleep(130);
+      if (cmd === G5_OPS.setLed) await sleep(this.setLedDelayMs);
     });
   }
 
@@ -109,7 +110,7 @@ export class G5WiredLink implements LayoutBLink {
         for (let attempt = 0; ; attempt++) {
           await sleep(this.delayMs);
           await this.send(this.frame(cmd, sub, total, i, n));
-          await sleep(this.delayMs + attempt * 30);
+          await sleep(this.delayMs > 0 ? this.delayMs + attempt * 30 : 0);
           let r = await this.t.receiveFeature(G5_REPORT);
           this.log?.('in', G5_REPORT, r);
           // Chrome may return the report ID on short responses even when the transport has already
@@ -141,7 +142,10 @@ export class G5WiredLink implements LayoutBLink {
 
 export class Mk75G5Wired extends Mk75Wireless {
   constructor(transport: FeatureTransport, opts: Mk75Options = {}) {
-    super(new G5WiredLink(transport, opts.onFrame), 'g5wired', G5_OPS);
+    const delayMs = opts.readDelayMs ?? 20;
+    const setLedDelayMs = opts.writeDelayMs ?? (delayMs > 0 ? 130 : 0);
+    const delayScale = delayMs === 0 && setLedDelayMs === 0 ? 0 : 1;
+    super(new G5WiredLink(transport, opts.onFrame, delayMs, setLedDelayMs), 'g5wired', G5_OPS, delayScale);
   }
 
   override async checkModel(): Promise<Uint8Array | null> {

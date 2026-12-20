@@ -10,7 +10,7 @@ import { Mk75Wireless } from './mk75Wireless';
 import { buildPacket, chunk } from './packet';
 
 const hx = (id: number, b: Uint8Array) => [id, ...b].map((x) => x.toString(16).padStart(2, '0')).join(' ');
-const fast = { pace: 0, livePace: 0, ackMs: 300, readMs: 300 };
+const fast = { pace: 0, livePace: 0, ackMs: 30, readMs: 30, gapMs: 10, retryMs: 0 };
 
 it('logs only input reports on the wireless configuration route', async () => {
   let emit!: (id: number, data: Uint8Array) => void;
@@ -92,8 +92,8 @@ describe('wired ↔ wireless key codes', () => {
 
 describe('Mk75Wireless adapter against the simulator', () => {
   const make = () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x15, undefined, fast), 'combo');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(new WirelessLink(io, 0x15, undefined, fast), 'combo', undefined, 0);
     dev.setLiveLeds(MK75_KEYS.map((k) => k.index));
     return { io, dev };
   };
@@ -213,7 +213,7 @@ describe('Mk75Wireless adapter against the simulator', () => {
   });
 
   it('Bluetooth: a nearly complete reply keeps trying past three attempts with nothing new (issue #50)', async () => {
-    const io = new MockWirelessIO();
+    const io = new MockWirelessIO(0);
     // Unique palette packets after each request in the issue #50 capture (35-packet, 490-byte reply, like the mock's).
     const counts = [19, 20, 26, 31, 34, 34, 34, 34, 35];
     let rounds = 0;
@@ -224,7 +224,7 @@ describe('Mk75Wireless adapter against the simulator', () => {
   });
 
   it('Bluetooth: a read that gets no reply at all still gives up after three attempts', async () => {
-    const io = new MockWirelessIO();
+    const io = new MockWirelessIO(0);
     let requests = 0;
     io.dropReply = (cmd, round) => cmd === 0x44 && ((requests = round), true);
     const link = new WirelessLink(io, 0x13, undefined, { ...fast, readMs: 20 });
@@ -233,7 +233,7 @@ describe('Mk75Wireless adapter against the simulator', () => {
   });
 
   it('Bluetooth: a packet that never arrives still fails the read instead of hanging', async () => {
-    const io = new MockWirelessIO();
+    const io = new MockWirelessIO(0);
     io.dropReply = (cmd, _round, index) => cmd === 0x44 && index === 5;
     const link = new WirelessLink(io, 0x13, undefined, fast);
     await expect(link.read(0x44, 0, 128)).rejects.toThrow(/timeout reading 0x44 \(9 packets\)/);
@@ -273,8 +273,8 @@ describe('Mk75Wireless adapter against the simulator', () => {
   });
 
   it('macro store over 0x13 receivers: one transfer per block, block in the layer nibble', async () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632', undefined, 0);
     expect(dev.caps.macros).toBe('store');
     const lib = [{ id: 'x', name: 'X', events: [{ usage: 4, down: true, delay: 20 }] }];
     const plan = planMacros(new Map([[9, { macroId: 'x', mode: 2 as const }]]), lib, 'store');
@@ -288,8 +288,8 @@ describe('Mk75Wireless adapter against the simulator', () => {
   });
 
   it('macro store is refused when the Fn or tap/hold layer holds an OEM macro cell (ids would shift)', async () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632', undefined, 0);
     const lib = [{ id: 'x', name: 'X', events: [{ usage: 4, down: true, delay: 20 }] }];
     const plan = planMacros(new Map([[9, { macroId: 'x', mode: 1 as const }]]), lib, 'store');
     new DataView(io.layers[3].buffer).setUint32(5 * 4, 0x00010103, true); // 03 01 01 00: macro 0, mode 1
@@ -301,9 +301,9 @@ describe('Mk75Wireless adapter against the simulator', () => {
   });
 
   it('checkKeyMatrix rejects a protected-cell change without writing anything', async () => {
-    const io = new MockWirelessIO();
+    const io = new MockWirelessIO(0);
     new DataView(io.layers[0].buffer).setUint32(4 * 4, 0x16000007, true); // firmware function on key 4
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632');
+    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632', undefined, 0);
     const m = await dev.readKeyMatrix();
     const before = new Uint8Array(io.layers[0]);
     await expect(dev.checkKeyMatrix(setKeyCode(m, 4, encodeAction({ kind: 'key', usage: 5, mods: 0 })))).rejects.toThrow(/keyboard function/);

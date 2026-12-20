@@ -24,6 +24,7 @@ const data = JSON.parse(fixture) as {
 const unhex = (h: string) => Uint8Array.from(h.match(/../g)!.map((x) => parseInt(x, 16)));
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const key = (cmd: number, sub: number) => `${cmd}/${sub}`;
+const fast = { readDelayMs: 0, writeDelayMs: 0 };
 
 /** Reply bytes as the transport returned them (the log keeps the report ID in front), by request cmd/sub. */
 const replies = new Map<string, Uint8Array>();
@@ -79,7 +80,7 @@ describe('IC2481 USB capture from issue #29', () => {
   });
 
   it('decodes every block exactly like the snapshot the app saved', async () => {
-    const dev = new Mk75G5Wired(new Replay());
+    const dev = new Mk75G5Wired(new Replay(), fast);
     expect(hex((await dev.checkModel())!)).toBe(data.modelId);
     expect(hex(await dev.readProfile())).toBe(data.snapshot.profile);
     expect(hex(await dev.readKeyMatrix())).toBe(data.snapshot.keyMatrix);
@@ -87,7 +88,7 @@ describe('IC2481 USB capture from issue #29', () => {
   });
 
   it('reads the settings, battery and lighting this board reported', async () => {
-    const dev = new Mk75G5Wired(new Replay());
+    const dev = new Mk75G5Wired(new Replay(), fast);
     expect(await dev.readSettings()).toEqual({ debounce: 2, knob: 0 });
     expect(await dev.readSideLights()).toEqual({ mode: 1, colour: 0, brightness: 4, speed: 4 }); // flow, red, top levels
     expect(await dev.readBattery()).toMatchObject({ level: 100, charging: true });
@@ -98,7 +99,7 @@ describe('IC2481 USB capture from issue #29', () => {
   });
 
   it('maps every key of the factory key map, keeping Fn and the knob as firmware codes', async () => {
-    const m = await new Mk75G5Wired(new Replay()).readKeyMatrix();
+    const m = await new Mk75G5Wired(new Replay(), fast).readKeyMatrix();
     for (const k of MK75_KEYS) {
       const code = getKeyCode(m, k.index);
       if (k.label === 'FN') expect(code).toBe(0x0000000d);
@@ -109,7 +110,7 @@ describe('IC2481 USB capture from issue #29', () => {
 
   it('writing the blocks back unchanged sends exactly the bytes the keyboard holds', async () => {
     const t = new Replay();
-    const dev = new Mk75G5Wired(t);
+    const dev = new Mk75G5Wired(t, fast);
     await dev.writeProfile(await dev.readProfile());
     await dev.writeKeyMatrix(await dev.readKeyMatrix());
     await dev.writeRgbTable(await dev.readRgbTable());

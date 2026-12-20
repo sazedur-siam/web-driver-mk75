@@ -108,7 +108,7 @@ describe('wire format matches vendor driver', () => {
     const t = new Recorder();
     const expected = classicMatrix();
     const staleProfile = new Uint8Array(DATA_FRAME_LEN);
-    staleProfile.set(new MockMk75().profile, 7);
+    staleProfile.set(new MockMk75(0).profile, 7);
     const replies = [new Uint8Array(DATA_FRAME_LEN), staleProfile, frameOf(expected, 0x00)];
     t.receiveFeature = async () => replies.shift()!;
     expect(await new Mk75(t, fast).readKeyMatrix()).toEqual(expected);
@@ -147,7 +147,7 @@ describe('wire format matches vendor driver', () => {
   it('still requires the opcode echo for profile and palette reads', async () => {
     for (const read of ['readProfile', 'readRgbTable'] as const) {
       const t = new Recorder();
-      const body = read === 'readProfile' ? new MockMk75().profile : classicMatrix();
+      const body = read === 'readProfile' ? new MockMk75(0).profile : classicMatrix();
       t.receiveFeature = async () => frameOf(body, 0x00);
       await expect(new Mk75(t, fast)[read]()).rejects.toThrow(/read 0x/);
       expect(t.frames).toHaveLength(3);
@@ -257,14 +257,14 @@ describe('lighting', () => {
 
 describe('simulator matrix shape', () => {
   it('carries the classic Fn word the guard requires', () => {
-    const v = new DataView(new MockMk75().matrix.buffer);
+    const v = new DataView(new MockMk75(0).matrix.buffer);
     expect(v.getUint32(CLASSIC_FN_SLOT * 4, true)).toBe(CLASSIC_FN_CODE);
   });
 });
 
 describe('end to end against simulator', () => {
   it('read-modify-write profile and matrix', async () => {
-    const mock = new MockMk75();
+    const mock = new MockMk75(0);
     const d = new Mk75(mock, fast);
     const prof = await d.readProfile();
     const st = parseProfile(prof);

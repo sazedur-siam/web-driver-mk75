@@ -18,7 +18,7 @@ import {
   type ProbeRead,
 } from './sideLightProbe';
 
-const fast = { pace: 0, livePace: 0, ackMs: 300, readMs: 300 };
+const fast = { pace: 0, livePace: 0, ackMs: 30, readMs: 30, gapMs: 10, retryMs: 0 };
 
 const led = (patch: Record<number, number> = {}) => {
   const b = new Uint8Array(128);
@@ -164,8 +164,8 @@ describe('side-light probe', () => {
   });
 
   it('reads every block from the simulator without writing or touching the caches', async () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632', undefined, 0);
     const ref = { led: io.led, palette: io.palette, layers: [...io.layers] };
     const b = await dev.readRawBlocks();
     expect(Object.keys(b)).toEqual(['led', 'palette', 'keymap 0', 'keymap 1', 'keymap 2', 'keymap 3']);
@@ -182,8 +182,8 @@ describe('side-light probe', () => {
   });
 
   it("refuses to report a sleeping keyboard's zeroed block", async () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632', undefined, 0);
     io.asleepReads = Infinity;
     await expect(dev.readRawBlocks()).rejects.toThrow(/asleep/);
   });

@@ -81,7 +81,7 @@ class Replay implements ReportIO {
   }
 
   private emit(body: Uint8Array) {
-    setTimeout(() => this.subs.forEach((f) => f(REPORT_ID, body)), 0);
+    queueMicrotask(() => this.subs.forEach((f) => f(REPORT_ID, body)));
   }
   onInput(cb: (id: number, body: Uint8Array) => void) {
     this.subs.add(cb);
@@ -91,7 +91,15 @@ class Replay implements ReportIO {
 }
 
 function open(io = new Replay()) {
-  return { io, dev: new Mk75Wireless(new WirelessLink(io, REPORT_ID, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300 }), '3632') };
+  return {
+    io,
+    dev: new Mk75Wireless(
+      new WirelessLink(io, REPORT_ID, undefined, { pace: 0, livePace: 0, ackMs: 30, readMs: 30, gapMs: 10, retryMs: 0 }),
+      '3632',
+      undefined,
+      0,
+    ),
+  };
 }
 
 /** A full 512-byte block as the cable read of issue #29 returned it (0x83 keymap layer 0, 0x8A palette). */

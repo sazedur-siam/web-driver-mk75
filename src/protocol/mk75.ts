@@ -47,7 +47,7 @@ export const OP_MACRO = 0x05;
 export const OP_LED_MATRIX = 0x09;
 export const LED_MATRIX_PAGES = [0xbc, 0xc0] as const;
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
 
 export class ProtocolError extends Error {}
 
@@ -126,7 +126,7 @@ export class Mk75 implements Mk75Device {
     const readOp = op | 0x80;
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.send(REPORT_CMD, Uint8Array.of(readOp, sub, 0, 0, 0, 0));
-      await sleep(this.readDelay + attempt * 30);
+      await sleep(this.readDelay > 0 ? this.readDelay + attempt * 30 : 0);
       let reply = await this.receive(REPORT_DATA);
       // Some platforms keep the report ID on a reply that isn't exactly the descriptor size (see g5Wired.ts).
       if (reply[0] === REPORT_DATA && (reply[1] === readOp || (!requireEcho && reply.length === DATA_HEADER_LEN + len + 1))) {

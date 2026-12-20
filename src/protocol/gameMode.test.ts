@@ -50,7 +50,7 @@ const ALL = setup({ neverSleep: true, lighting: structuredClone(WASD_LIGHTING) }
 const RESPIRE = LED_MODES.findIndex((m) => m.name === 'Respire');
 
 const fresh = () => {
-  const mock = new MockMk75();
+  const mock = new MockMk75(0);
   return { mock, matrix: new Uint8Array(mock.matrix), profile: new Uint8Array(mock.profile) };
 };
 const differing = (a: Uint8Array, b: Uint8Array) => [...a].flatMap((v, i) => (v !== b[i] ? [i] : []));
@@ -271,7 +271,7 @@ describe('game mode settings', () => {
 
 describe('game mode round trip on the simulators', () => {
   it('USB: on then off leaves the keyboard byte-identical', async () => {
-    const mock = new MockMk75();
+    const mock = new MockMk75(0);
     const dev = new Mk75(mock, { readDelayMs: 0, writeDelayMs: 0 });
     const startMatrix = new Uint8Array(mock.matrix);
     const startProfile = new Uint8Array(mock.profile);
@@ -288,8 +288,13 @@ describe('game mode round trip on the simulators', () => {
   });
 
   it('2.4 GHz: on then off leaves the key layer and LED block as they were', async () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300 }), '3632');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(
+      new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 30, readMs: 30, gapMs: 10, retryMs: 0 }),
+      '3632',
+      undefined,
+      0,
+    );
     const matrix = await dev.readKeyMatrix();
     const profile = await dev.readProfile();
     const startLayer = new Uint8Array(io.layers[0]);
@@ -311,8 +316,13 @@ describe('game mode round trip on the simulators', () => {
   });
 
   it('2.4 GHz: switching to a built-in effect and back restores the LED block', async () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300 }), '3632');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(
+      new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 30, readMs: 30, gapMs: 10, retryMs: 0 }),
+      '3632',
+      undefined,
+      0,
+    );
     const startLed = new Uint8Array(io.led);
     const on = planGameModeOn(await dev.readKeyMatrix(), await dev.readProfile(), setup({ keys: [], lighting: { kind: 'effect', mode: RESPIRE, brightness: 1, speed: 2, colorful: false, colorIndex: 0 } }));
     await dev.writeProfile(on.profile);

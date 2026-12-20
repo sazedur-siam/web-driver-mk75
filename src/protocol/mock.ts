@@ -25,7 +25,7 @@ export class MockMk75 implements FeatureTransport {
   private pending: Uint8Array | null = null;
   private pendingCmd: Uint8Array | null = null;
 
-  constructor() {
+  constructor(private delayMs = 2) {
     // Plausible factory defaults: Fixed on, full brightness, red.
     this.profile[0x05] = 1;
     this.profile[0x06] = CUSTOM_GROUP;
@@ -55,8 +55,12 @@ export class MockMk75 implements FeatureTransport {
     return reportId === REPORT_CMD ? 6 : reportId === REPORT_DATA ? DATA_FRAME_LEN : reportId === REPORT_STREAM ? 3 + STREAM_LEN : undefined;
   }
 
+  private tick() {
+    return this.delayMs > 0 ? new Promise<void>((r) => setTimeout(r, this.delayMs)) : Promise.resolve();
+  }
+
   async sendFeature(reportId: number, data: Uint8Array) {
-    await new Promise((r) => setTimeout(r, 2));
+    await this.tick();
     if (reportId === REPORT_STREAM) {
       if (data[0] !== 0x0a || data[1] !== 0x7a || data[2] !== 0x01) throw new Error('mock: bad stream header');
       this.liveFrame = data.slice(3, 3 + STREAM_LEN);
@@ -95,7 +99,7 @@ export class MockMk75 implements FeatureTransport {
   }
 
   async receiveFeature(reportId: number) {
-    await new Promise((r) => setTimeout(r, 2));
+    await this.tick();
     if (reportId === REPORT_CMD) {
       const r = this.pendingCmd ?? new Uint8Array(6);
       this.pendingCmd = null;

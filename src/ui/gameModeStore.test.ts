@@ -24,7 +24,7 @@ const memStorage = () => {
 
 it.each(['matrix acknowledgement', 'LED page', 'readback'] as const)('retains undo across a failed %s, retry and Turn Off', async (failure) => {
   const storage = memStorage();
-  const io = new MockMk75();
+  const io = new MockMk75(0);
   const dev = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
   const snap = { matrix: await dev.readKeyMatrix(), profile: await dev.readProfile(), rgbTable: await dev.readRgbTable() };
   const api: Api = { dev, snap, setSnap: vi.fn(), push: vi.fn(), run: async (_label, f) => f() };
@@ -58,10 +58,10 @@ it.each(['matrix acknowledgement', 'LED page', 'readback'] as const)('retains un
 
 it('a second device cannot recover, undo or auto-clear a record; the record is preserved', async () => {
   memStorage();
-  const io1 = new MockMk75();
+  const io1 = new MockMk75(0);
   const dev1 = new Mk75(io1, { readDelayMs: 0, writeDelayMs: 0 });
   const api1 = await apiFor(dev1);
-  const io2 = new MockMk75();
+  const io2 = new MockMk75(0);
   const dev2 = new Mk75(io2, { readDelayMs: 0, writeDelayMs: 0 });
   const api2 = await apiFor(dev2);
   const before2 = { matrix: new Uint8Array(io2.matrix), profile: new Uint8Array(io2.profile) };
@@ -91,7 +91,7 @@ it('a second device cannot recover, undo or auto-clear a record; the record is p
 
 it('an unverified attachment after reload cannot write the record; forgetting clears the block with no writes', async () => {
   const storage = memStorage();
-  const io = new MockMk75();
+  const io = new MockMk75(0);
   const dev = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
   const api = await apiFor(dev);
   await turnGameModeOn(api);
@@ -125,7 +125,7 @@ it('an unverified attachment after reload cannot write the record; forgetting cl
 
 it('a legacy record without an attachment is preserved and cannot be used for writes', async () => {
   memStorage();
-  const io = new MockMk75();
+  const io = new MockMk75(0);
   const dev = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
   const api = await apiFor(dev);
   const record = planGameModeOn(api.snap!.matrix, api.snap!.profile, selectedSetup()).record;
@@ -144,7 +144,7 @@ it('a legacy record without an attachment is preserved and cannot be used for wr
 
 it('retry keeps the frozen interrupted setup and original before-values across a setup change', async () => {
   memStorage();
-  const io = new MockMk75();
+  const io = new MockMk75(0);
   const dev = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
   const api = await apiFor(dev);
   const original = selectedSetup();
@@ -179,7 +179,7 @@ it('retry keeps the frozen interrupted setup and original before-values across a
 
 it('backup restore (restoreSettings) is the intentional boundary: record, pending and binding are dropped, setups kept', async () => {
   memStorage();
-  const io = new MockMk75();
+  const io = new MockMk75(0);
   const dev = new Mk75(io, { readDelayMs: 0, writeDelayMs: 0 });
   const api = await apiFor(dev);
   await turnGameModeOn(api);

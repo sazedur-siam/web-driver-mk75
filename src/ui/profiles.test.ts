@@ -13,6 +13,8 @@ import { validateProfile } from './profileStore';
 import { withMacroCodes } from './saveKeys';
 import type { DeviceSnapshot } from './useDevice';
 
+const fastWireless = { pace: 0, livePace: 0, ackMs: 30, readMs: 30, gapMs: 10, retryMs: 0 };
+
 const read = async (d: { readProfile(): Promise<Uint8Array>; readKeyMatrix(): Promise<Uint8Array>; readRgbTable(): Promise<Uint8Array> }): Promise<DeviceSnapshot> => ({
   profile: await d.readProfile(),
   matrix: await d.readKeyMatrix(),
@@ -22,7 +24,7 @@ const read = async (d: { readProfile(): Promise<Uint8Array>; readKeyMatrix(): Pr
 describe('profiles', () => {
   it('apply restores a changed keyboard, and re-applying writes nothing', async () => {
     macroStore.replaceAll({ macros: [], assignments: {} });
-    const mock = new MockMk75();
+    const mock = new MockMk75(0);
     const dev = new Mk75(mock, { readDelayMs: 0, writeDelayMs: 0 });
     let snap = await read(dev);
     const work = captureProfile('Work', snap);
@@ -47,8 +49,8 @@ describe('profiles', () => {
   });
 
   it('skips macros over wireless but applies the rest', async () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x15, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300 }), 'combo');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(new WirelessLink(io, 0x15, undefined, fastWireless), 'combo', undefined, 0);
     dev.setLiveLeds(MK75_KEYS.map((k) => k.index));
     const snap = await read(dev);
     const p = captureProfile('Wireless', snap);
@@ -63,8 +65,8 @@ describe('profiles', () => {
   });
 
   it('a cable profile with macro keys still applies over wireless', async () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x15, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300 }), 'combo');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(new WirelessLink(io, 0x15, undefined, fastWireless), 'combo', undefined, 0);
     const snap = await read(dev);
     const p = captureProfile('Cable', snap);
     p.keyMatrix = [...setKeyCode(snap.matrix, 46, 0x00010010)].map((b) => b.toString(16).padStart(2, '0')).join(''); // macro ref on M (index 46)
@@ -76,8 +78,8 @@ describe('profiles', () => {
 
   it('saves and restores the side lights; re-applying or an older profile leaves them alone', async () => {
     macroStore.replaceAll({ macros: [], assignments: {} });
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300 }), '3632');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fastWireless), '3632', undefined, 0);
     const snap = await read(dev);
     const p = captureProfile('Side', snap, undefined, undefined, await readSideLightsFor(dev));
     expect(p.sideLights).toEqual({ mode: 3, colour: 0, brightness: 4, speed: 4 });
@@ -101,7 +103,7 @@ describe('profiles', () => {
   });
 
   it('a profile with side lights skips them on a board without them', async () => {
-    const dev = new Mk75(new MockMk75(), { readDelayMs: 0, writeDelayMs: 0 });
+    const dev = new Mk75(new MockMk75(0), { readDelayMs: 0, writeDelayMs: 0 });
     const snap = await read(dev);
     const p = captureProfile('Old board', snap, undefined, undefined, { mode: 3, colour: 2 });
     const res = await applyProfile(dev, snap, p);
@@ -127,8 +129,8 @@ describe('profiles', () => {
   });
 
   it('a 0x15 receiver saves key maps without touching macros', async () => {
-    const io = new MockWirelessIO();
-    const dev = new Mk75Wireless(new WirelessLink(io, 0x15, undefined, { pace: 0, livePace: 0, ackMs: 200, readMs: 200 }), 'combo');
+    const io = new MockWirelessIO(0);
+    const dev = new Mk75Wireless(new WirelessLink(io, 0x15, undefined, fastWireless), 'combo', undefined, 0);
     macroStore.replaceAll({ macros: [{ id: 'm', name: 'M', events: [{ usage: 4, down: true, delay: 5 }] }], assignments: { 9: { macroId: 'm', mode: 1 } } });
     const snap = await read(dev);
     const { matrix, plan } = withMacroCodes(setKeyCode(snap.matrix, 3, encodeAction({ kind: 'key', usage: 5, mods: 0 })), dev.caps.macros, snap.matrix);

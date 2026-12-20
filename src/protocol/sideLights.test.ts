@@ -3,10 +3,10 @@ import { WirelessLink } from './wireless/link';
 import { MockWirelessIO } from './wireless/mockWireless';
 import { Mk75Wireless } from './wireless/mk75Wireless';
 
-const fast = { pace: 0, livePace: 0, ackMs: 300, readMs: 300 };
+const fast = { pace: 0, livePace: 0, ackMs: 30, readMs: 30, gapMs: 10, retryMs: 0 };
 const make = () => {
-  const io = new MockWirelessIO();
-  return { io, dev: new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632') };
+  const io = new MockWirelessIO(0);
+  return { io, dev: new Mk75Wireless(new WirelessLink(io, 0x13, undefined, fast), '3632', undefined, 0) };
 };
 const diff = (a: Uint8Array, b: Uint8Array) => [...a].flatMap((v, i) => (v === b[i] ? [] : [i]));
 

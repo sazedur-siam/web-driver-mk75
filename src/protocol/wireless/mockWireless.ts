@@ -31,7 +31,7 @@ export class MockWirelessIO implements ReportIO {
   private subs = new Set<(id: number, body: Uint8Array) => void>();
   private incoming = new Map<number, Uint8Array[]>();
 
-  constructor() {
+  constructor(private delayMs = 1) {
     this.led[0x0a] = 1; // Fixed on
     this.led[0x0b] = CUSTOM_GROUP;
     this.led[0x03] = 2; // debounce (factory value, issue #4)
@@ -62,7 +62,9 @@ export class MockWirelessIO implements ReportIO {
   }
 
   private emit(body: Uint8Array) {
-    setTimeout(() => this.subs.forEach((f) => f(REPLY_ID, body)), 1);
+    const deliver = () => this.subs.forEach((f) => f(REPLY_ID, body));
+    if (this.delayMs > 0) setTimeout(deliver, this.delayMs);
+    else queueMicrotask(deliver);
   }
 
   private reply(cmd: number, data: Uint8Array) {

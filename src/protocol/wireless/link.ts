@@ -18,7 +18,7 @@ export interface ReportIO {
   readonly name: string;
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
 
 /**
  * Most attempts per read. The vendor makes 3, but over Bluetooth each attempt delivers only about half the packets
@@ -49,7 +49,7 @@ export class WirelessLink {
      * at most 30 ms between delivered packets and 160 ms per whole reply; issue #31 (2.4 GHz) at most 6 ms. Ending
      * an attempt early costs one more request, never data, because packets are kept across attempts.
      */
-    private timing: { pace: number; livePace: number; ackMs: number; readMs: number; gapMs?: number } = {
+    private timing: { pace: number; livePace: number; ackMs: number; readMs: number; gapMs?: number; retryMs?: number } = {
       pace: 15,
       livePace: 10,
       ackMs: 1500,
@@ -192,7 +192,7 @@ export class WirelessLink {
         } catch (e) {
           lastErr = e;
           stale = got.size > before ? 0 : stale + 1;
-          await sleep(100);
+          await sleep(this.timing.retryMs ?? 100);
         }
       }
       throw new LinkError(`read 0x${cmd.toString(16)} failed: ${String(lastErr)}`);

@@ -19,8 +19,16 @@ const read = async (d: { readProfile(): Promise<Uint8Array>; readKeyMatrix(): Pr
   rgbTable: await d.readRgbTable(),
 });
 const wireless = () => {
-  const io = new MockWirelessIO();
-  return { io, dev: new Mk75Wireless(new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300 }), '3632') };
+  const io = new MockWirelessIO(0);
+  return {
+    io,
+    dev: new Mk75Wireless(
+      new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 30, readMs: 30, gapMs: 10, retryMs: 0 }),
+      '3632',
+      undefined,
+      0,
+    ),
+  };
 };
 
 describe('backup', () => {
@@ -51,7 +59,7 @@ describe('backup', () => {
   });
 
   it('skips the side lights on a board without them, and says so', async () => {
-    const dev = new Mk75(new MockMk75(), { readDelayMs: 0, writeDelayMs: 0 });
+    const dev = new Mk75(new MockMk75(0), { readDelayMs: 0, writeDelayMs: 0 });
     const snap = await read(dev);
     const file = parseBackup(JSON.stringify(buildBackup(snap, { mode: 3, colour: 2, brightness: 4, speed: 4 })));
     const res = await restoreBackup(dev, snap, file);
@@ -73,7 +81,7 @@ describe('backup', () => {
 
   it('carries the game mode setups; restoring keeps them and forgets an active game mode', async () => {
     macroStore.replaceAll({ macros: [], assignments: {} });
-    const mock = new MockMk75();
+    const mock = new MockMk75(0);
     const dev = new Mk75(mock, { readDelayMs: 0, writeDelayMs: 0 });
     gameModeStore.restoreSettings(defaultSettings());
     gameModeStore.add(GAME_TEMPLATES.find((t) => t.name === 'Shooter')!);
@@ -107,7 +115,7 @@ describe('backup', () => {
   it('merges battery history on restore instead of erasing newer readings, and rejects damaged history', async () => {
     macroStore.replaceAll({ macros: [], assignments: {} });
     batteryStore.clearHistory();
-    const dev = new Mk75(new MockMk75(), { readDelayMs: 0, writeDelayMs: 0 });
+    const dev = new Mk75(new MockMk75(0), { readDelayMs: 0, writeDelayMs: 0 });
     const snap = await read(dev);
     const now = Math.floor(Date.now() / 1000);
     const t1 = now - 3600;
@@ -139,7 +147,7 @@ describe('backup', () => {
     ecoStore.restoreSettings(defaultEcoSettings());
     ecoStore.updateSettings({ enabled: true, threshold: 25, restoreAbove: 40, live: 'pause' });
     const expected = ecoStore.settings();
-    const dev = new Mk75(new MockMk75(), { readDelayMs: 0, writeDelayMs: 0 });
+    const dev = new Mk75(new MockMk75(0), { readDelayMs: 0, writeDelayMs: 0 });
     const snap = await read(dev);
     const file = parseBackup(JSON.stringify(buildBackup(snap)));
     expect(file.eco).toEqual(expected);

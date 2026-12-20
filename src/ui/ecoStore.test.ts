@@ -21,9 +21,14 @@ class FakeStorage {
 }
 
 async function fakeApi() {
-  const io = new MockWirelessIO();
+  const io = new MockWirelessIO(0);
   io.led[0x18] = 0; // sleep Never (0xFF in profile view)
-  const dev = new Mk75Wireless(new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 300, readMs: 300 }), '3632');
+  const dev = new Mk75Wireless(
+    new WirelessLink(io, 0x13, undefined, { pace: 0, livePace: 0, ackMs: 30, readMs: 30, gapMs: 10, retryMs: 0 }),
+    '3632',
+    undefined,
+    0,
+  );
   dev.connection = 'receiver';
   let snap: DeviceSnapshot = {
     profile: await dev.readProfile(),
