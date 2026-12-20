@@ -15,6 +15,7 @@ const FPS = 30;
 const AUTO_EVERY = 0.55; // seconds between simulated presses
 const IDLE_BEFORE_AUTO = 3; // seconds after a real press before simulating again
 const NO_SELECTION = new Set<number>();
+const STATIC_MODES = new Set([0, 18, 19]);
 
 const prefersReducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -34,10 +35,12 @@ export function EffectPreview({ modeIndex, settings, color }: { modeIndex: numbe
     if (real) c.lastReal = c.t;
     if (!playing) setT(c.t + 0.001);
   };
+  const pressRef = useRef(press);
+  pressRef.current = press;
 
   // Animation clock (requestAnimationFrame pauses by itself in hidden tabs).
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || STATIC_MODES.has(modeIndex)) return;
     let raf = 0;
     const c = clock.current;
     c.last = 0;
@@ -54,7 +57,7 @@ export function EffectPreview({ modeIndex, settings, color }: { modeIndex: numbe
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, reactive]);
+  }, [playing, reactive, modeIndex]);
 
   // Typing on any keyboard drives the reactive effects (ignored while typing into a field).
   useEffect(() => {
@@ -62,11 +65,11 @@ export function EffectPreview({ modeIndex, settings, color }: { modeIndex: numbe
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || (e.target as Element)?.closest?.('input, textarea, select, [contenteditable]')) return;
       const index = keyIndexForEvent(e.code, e.keyCode);
-      if (index !== undefined) press(index, true);
+      if (index !== undefined) pressRef.current(index, true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, [reactive]);
 
   const frame = previewFrame({ modeIndex, settings, color, t, presses: presses.current, perKey });
 

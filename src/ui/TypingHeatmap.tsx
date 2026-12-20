@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { keyIndexForCode } from '../device/codeMap';
 import { MK75_KEYS } from '../device/mk75Layout';
 import { heatmapColours, SAMPLE_TEXTS, scoreTyping, wpm } from '../protocol/heatmap';
@@ -35,12 +35,44 @@ export function TypingHeatmap({ api }: { api?: DeviceApi }) {
   const elapsed = start ? now - start : 0;
   const speed = wpm(correct, elapsed);
   const done = typed.length >= target.length;
-  const heat = heatmapColours(counts);
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  const top = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([k, n]) => `${MK75_KEYS.find((x) => x.index === Number(k))?.label ?? k} ${n}`);
+  const heat = useMemo(() => heatmapColours(counts), [counts]);
+  const total = useMemo(() => Object.values(counts).reduce((a, b) => a + b, 0), [counts]);
+  const top = useMemo(
+    () =>
+      Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([k, n]) => `${MK75_KEYS.find((x) => x.index === Number(k))?.label ?? k} ${n}`),
+    [counts],
+  );
+
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSave = useRef<Record<number, number> | null>(null);
+
+  const flushSave = () => {
+    if (saveTimer.current !== null) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    if (pendingSave.current !== null) {
+      saveCounts(pendingSave.current);
+      pendingSave.current = null;
+    }
+  };
+
+  const scheduleSave = (next: Record<number, number>) => {
+    pendingSave.current = next;
+    if (saveTimer.current !== null) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
+      if (pendingSave.current !== null) {
+        saveCounts(pendingSave.current);
+        pendingSave.current = null;
+      }
+    }, 500);
+  };
+
+  useEffect(() => () => flushSave(), []);
 
   const reset = (next = sample) => {
     setSample(next);
@@ -89,7 +121,7 @@ export function TypingHeatmap({ api }: { api?: DeviceApi }) {
           if (idx === undefined || e.repeat) return;
           const next = { ...counts, [idx]: (counts[idx] ?? 0) + 1 };
           setCounts(next);
-          saveCounts(next);
+          scheduleSave(next);
         }}
         onChange={(e) => {
           if (!start) setStart(performance.now());
@@ -105,6 +137,11 @@ export function TypingHeatmap({ api }: { api?: DeviceApi }) {
         <span className="sep" />
         <button
           onClick={() => {
+            if (saveTimer.current !== null) {
+              clearTimeout(saveTimer.current);
+              saveTimer.current = null;
+            }
+            pendingSave.current = null;
             setCounts({});
             saveCounts({});
           }}

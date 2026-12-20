@@ -53,6 +53,7 @@ export function ImageToKeys({ api, onSaved }: { api: DeviceApi; onSaved?: (color
   const [contrast, setContrast] = useState(1.2);
   const [frameNo, setFrameNo] = useState(0);
   const [playing, setPlaying] = useState<'off' | 'preview' | 'keyboard'>('off');
+  const [, setSampleRev] = useState(0);
   const canvas = useMemo(() => {
     const c = document.createElement('canvas');
     c.width = CW;
@@ -61,6 +62,9 @@ export function ImageToKeys({ api, onSaved }: { api: DeviceApi; onSaved?: (color
   }, []);
   const ctx = useMemo(() => canvas.getContext('2d', { willReadFrequently: true })!, [canvas]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const imgRef = useRef<Loaded | null>(null);
+  const unmountedRef = useRef(false);
+  const sampledRef = useRef<{ img: Loaded; frames: Record<number, RGB>[]; place: Placement; bright: number; contrast: number } | null>(null);
 
   const sample = (bmp: ImageBitmap) => {
     ctx.fillStyle = '#000';
@@ -70,17 +74,40 @@ export function ImageToKeys({ api, onSaved }: { api: DeviceApi; onSaved?: (color
     return coloursToRecord(sampleBoard(ctx.getImageData(0, 0, CW, CH)), bright, contrast);
   };
 
-  const current = img ? sample(img.frames[frameNo % img.frames.length]) : null;
+  const cachedFrames = playing !== 'off' && sampledRef.current?.img === img ? sampledRef.current.frames : null;
+  const current = img ? (cachedFrames ? cachedFrames[frameNo % cachedFrames.length] : sample(img.frames[frameNo % img.frames.length])) : null;
+
+  // Batch pre-sample animated frames when playing; debounce slider tweaks so dragging doesn't block the UI.
+  useEffect(() => {
+    if (playing === 'off' || !img || img.frames.length < 2) {
+      sampledRef.current = null;
+      return;
+    }
+    const prev = sampledRef.current;
+    if (prev && prev.img === img && prev.place === place && prev.bright === bright && prev.contrast === contrast) return;
+    const resample = () => {
+      sampledRef.current = { img, frames: img.frames.map(sample), place, bright, contrast };
+      setSampleRev((r) => r + 1);
+    };
+    if (prev?.img !== img) {
+      resample();
+      return;
+    }
+    const timer = setTimeout(resample, 120);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, img, place, bright, contrast]);
 
   // Animation (on-screen preview, optionally streamed to the keyboard).
   useEffect(() => {
     if (playing === 'off' || !img || img.frames.length < 2) return;
-    const frames = img.frames.map(sample); // pre-sample with the current settings
     let i = frameNo % img.frames.length;
     let next = performance.now();
     let busy = false;
     const ticker = startTicker(15, async () => {
       if (busy || performance.now() < next) return;
+      const frames = sampledRef.current?.img === img ? sampledRef.current.frames : null;
+      if (!frames) return;
       busy = true;
       try {
         i = (i + 1) % frames.length;
@@ -96,21 +123,25 @@ export function ImageToKeys({ api, onSaved }: { api: DeviceApi; onSaved?: (color
     });
     return () => ticker.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, img, place, bright, contrast]);
+  }, [playing, img, dev]);
 
-  // Restore the saved effect if we leave while streaming.
+  // Restore the saved effect if we leave while streaming, and release decoded ImageBitmaps on unmount.
   const playingRef = useRef(playing);
   playingRef.current = playing;
   const latest = useRef({ dev, snap }); // the unmount cleanup must restore the current profile, not the first render's
   latest.current = { dev, snap };
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+      imgRef.current?.frames.forEach((b) => b.close?.());
+      imgRef.current = null;
+      sampledRef.current = null;
       const { dev, snap } = latest.current;
       if (playingRef.current === 'keyboard' && dev && snap) void dev.writeProfile(snap.profile).catch(() => undefined);
-    },
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  }, []);
 
   const stopKeyboard = () =>
     api.run('Restoring saved lighting', async () => {
@@ -154,8 +185,16 @@ export function ImageToKeys({ api, onSaved }: { api: DeviceApi; onSaved?: (color
             try {
               if (playingRef.current === 'keyboard') void stopKeyboard(); // don't leave the board on a frozen frame
               else setPlaying('off');
+              const loaded = await loadFile(f);
+              if (unmountedRef.current) {
+                loaded.frames.forEach((b) => b.close?.());
+                return;
+              }
+              imgRef.current?.frames.forEach((b) => b.close?.());
+              imgRef.current = loaded;
+              sampledRef.current = null;
               setFrameNo(0);
-              setImg(await loadFile(f));
+              setImg(loaded);
             } catch (err) {
               api.setError(`Couldn't open image: ${err instanceof Error ? err.message : String(err)}`);
             } finally {

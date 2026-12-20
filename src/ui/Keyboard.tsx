@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { MK75_KEYS, MK75_KNOB, type KeyDef } from '../device/mk75Layout';
 
 interface Props {
@@ -18,7 +18,8 @@ const VB = { x: 12, y: 14, w: 614, h: 256 };
 /** SVG keyboard drawn from the vendor's KB.ini key rectangles. Drag to box-select when `multi`. */
 export function Keyboard({ selected, onSelect, fill, sublabel, multi, highlight, onKnob, knobSelected }: Props) {
   const svg = useRef<SVGSVGElement>(null);
-  const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number; additive: boolean } | null>(null);
+  const dragRef = useRef<{ x0: number; y0: number; x1: number; y1: number; additive: boolean } | null>(null);
+  const lassoRef = useRef<SVGRectElement>(null);
 
   const toSvg = (e: React.PointerEvent) => {
     const r = svg.current!.getBoundingClientRect();
@@ -35,16 +36,34 @@ export function Keyboard({ selected, onSelect, fill, sublabel, multi, highlight,
     if ((e.target as Element).closest?.('.knob')) return;
     const p = toSvg(e);
     const additive = multi ? e.shiftKey || e.metaKey || e.ctrlKey : false;
-    setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, additive });
+    dragRef.current = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, additive };
+    if (multi && lassoRef.current) {
+      lassoRef.current.setAttribute('x', String(p.x));
+      lassoRef.current.setAttribute('y', String(p.y));
+      lassoRef.current.setAttribute('width', '0');
+      lassoRef.current.setAttribute('height', '0');
+      lassoRef.current.style.display = '';
+    }
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: React.PointerEvent) => {
+    const drag = dragRef.current;
     if (!drag || !multi) return;
     const p = toSvg(e);
-    setDrag({ ...drag, x1: p.x, y1: p.y });
+    drag.x1 = p.x;
+    drag.y1 = p.y;
+    if (lassoRef.current) {
+      lassoRef.current.setAttribute('x', String(Math.min(drag.x0, drag.x1)));
+      lassoRef.current.setAttribute('y', String(Math.min(drag.y0, drag.y1)));
+      lassoRef.current.setAttribute('width', String(Math.abs(drag.x1 - drag.x0)));
+      lassoRef.current.setAttribute('height', String(Math.abs(drag.y1 - drag.y0)));
+    }
   };
   const onUp = () => {
+    const drag = dragRef.current;
     if (!drag) return;
+    dragRef.current = null;
+    if (lassoRef.current) lassoRef.current.style.display = 'none';
     const keys = hit(drag.x0, drag.y0, drag.x1, drag.y1);
     let next: Set<number>;
     if (!multi) next = new Set(keys.slice(0, 1));
@@ -55,8 +74,11 @@ export function Keyboard({ selected, onSelect, fill, sublabel, multi, highlight,
         else next.add(k);
       }
     } else next = new Set(keys);
-    setDrag(null);
     onSelect(next);
+  };
+  const onCancel = () => {
+    dragRef.current = null;
+    if (lassoRef.current) lassoRef.current.style.display = 'none';
   };
 
   // Keyboard access: Tab to a key, Enter/Space selects it (Shift/Ctrl/Cmd toggles it into a multi selection).
@@ -78,6 +100,7 @@ export function Keyboard({ selected, onSelect, fill, sublabel, multi, highlight,
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
+      onPointerCancel={onCancel}
       role="group"
       aria-label="MK75 keyboard layout"
     >
@@ -131,15 +154,7 @@ export function Keyboard({ selected, onSelect, fill, sublabel, multi, highlight,
           </g>
         );
       })}
-      {drag && multi && (
-        <rect
-          className="kb-lasso"
-          x={Math.min(drag.x0, drag.x1)}
-          y={Math.min(drag.y0, drag.y1)}
-          width={Math.abs(drag.x1 - drag.x0)}
-          height={Math.abs(drag.y1 - drag.y0)}
-        />
-      )}
+      {multi && <rect ref={lassoRef} className="kb-lasso" style={{ display: 'none' }} />}
     </svg>
   );
 }

@@ -19,14 +19,46 @@ function load(): CustomEffect[] {
 
 let effects: CustomEffect[] = load();
 const subs = new Set<() => void>();
-function set(next: CustomEffect[]) {
-  effects = next;
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingEffects: CustomEffect[] | null = null;
+
+function persist(next: CustomEffect[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     /* ignore */
   }
+}
+
+function flush() {
+  if (saveTimer !== null) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  if (pendingEffects !== null) {
+    const next = pendingEffects;
+    pendingEffects = null;
+    persist(next);
+  }
+}
+
+function set(next: CustomEffect[]) {
+  if (saveTimer !== null) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  pendingEffects = null;
+  effects = next;
+  persist(next);
   subs.forEach((f) => f());
+}
+
+function saveSoon(next: CustomEffect[]) {
+  effects = next;
+  subs.forEach((f) => f());
+  pendingEffects = next;
+  if (saveTimer !== null) clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 250);
 }
 
 export const effectStore = {
@@ -36,7 +68,7 @@ export const effectStore = {
     return () => subs.delete(f);
   },
   upsert(e: CustomEffect) {
-    set(effects.some((x) => x.id === e.id) ? effects.map((x) => (x.id === e.id ? e : x)) : [...effects, e]);
+    saveSoon(effects.some((x) => x.id === e.id) ? effects.map((x) => (x.id === e.id ? e : x)) : [...effects, e]);
   },
   remove(id: string) {
     const next = effects.filter((e) => e.id !== id);
@@ -45,6 +77,7 @@ export const effectStore = {
   replaceAll(list: CustomEffect[]) {
     set(list.length ? list : [structuredClone(EXAMPLE_EFFECT)]);
   },
+  flush,
 };
 
 export function useEffects() {

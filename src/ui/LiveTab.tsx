@@ -113,6 +113,7 @@ export function LiveTab({ api }: { api: DeviceApi }) {
     let frames = 0;
     let sent = 0;
     let lastPreview = 0;
+    let lastPreviewFrame: Uint8Array | null = null;
     let lastFps = performance.now();
     const t0 = performance.now();
     const perkey = perKeyMap(loadPerKey());
@@ -168,7 +169,14 @@ export function LiveTab({ api }: { api: DeviceApi }) {
         frames++;
         const now = performance.now();
         if (now - lastPreview > 60) {
-          setPreview(frameToFill(frame));
+          if (
+            !lastPreviewFrame ||
+            lastPreviewFrame.length !== frame.length ||
+            frame.some((b, i) => b !== lastPreviewFrame![i])
+          ) {
+            lastPreviewFrame = new Uint8Array(frame);
+            setPreview(frameToFill(frame));
+          }
           lastPreview = now;
         }
         if (now - lastFps > 1000) {

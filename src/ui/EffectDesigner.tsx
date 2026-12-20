@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MK75_KEYS } from '../device/mk75Layout';
 import { LAYER_TYPES, newLayer, type Blend, type CustomEffect, type Layer, type LayerType } from '../protocol/effectDesigner';
 import { fromHex, hex } from '../protocol/lighting';
@@ -13,6 +13,7 @@ export function EffectDesigner({ selectedId, onSelect }: { selectedId: string; o
   const [layerId, setLayerId] = useState<string | null>(effect?.layers[0]?.id ?? null);
   const [addType, setAddType] = useState<LayerType>('wave');
   const [renaming, setRenaming] = useState(false);
+  useEffect(() => () => effectStore.flush(), []);
   if (!effect) return null;
   const layer = effect.layers.find((l) => l.id === layerId) ?? effect.layers[0];
 
