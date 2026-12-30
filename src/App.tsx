@@ -285,7 +285,7 @@ export default function App() {
             <h1>
               Lingbao <span className="brand-mk">MK75</span> Driver
             </h1>
-            <p className="muted small">Unofficial web-based configuration tool for the MK75 keyboard</p>
+            <p className="muted small">Unofficial configuration tool for the MK75 keyboard</p>
           </div>
         </div>
         <div className="conn">
